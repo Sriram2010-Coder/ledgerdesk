@@ -155,6 +155,8 @@ function registerHandlers() {
   handle('recurring:toggle', (templateId) => database.toggleRecurringTemplate(activeCompanyId(), templateId));
   handle('recurring:process', (input) => database.processRecurringVouchers(activeCompanyId(), input?.asAtDate));
   handle('vouchers:search', (input) => database.searchVouchers(activeCompanyId(), input));
+  handle('reports:group-summary', () => database.getGroupSummary(activeCompanyId()));
+  handle('reports:monthly-summary', (input) => database.getMonthlySummary(activeCompanyId(), input));
 }
 
 function createWindow() {

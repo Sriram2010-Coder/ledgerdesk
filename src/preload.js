@@ -65,5 +65,7 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   createRecurringTemplate: (input) => invoke('recurring:create', input),
   toggleRecurringTemplate: (templateId) => invoke('recurring:toggle', templateId),
   processRecurringVouchers: (input) => invoke('recurring:process', input),
-  searchVouchers: (input) => invoke('vouchers:search', input)
+  searchVouchers: (input) => invoke('vouchers:search', input),
+  getGroupSummary: () => invoke('reports:group-summary'),
+  getMonthlySummary: (input) => invoke('reports:monthly-summary', input)
 });

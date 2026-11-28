@@ -31,7 +31,7 @@ button { cursor: pointer; }
   min-height: 100vh;
   height: 100vh;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   overflow: hidden;
 }
 
@@ -1022,6 +1022,105 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+/* TallyPrime Calculator Pane (Ctrl+N) */
+.calculator-pane {
+  border-top: 2px solid var(--navy);
+  background: #f5f8fc;
+  display: flex;
+  flex-direction: column;
+}
+.calc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 12px;
+  background: var(--ice);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--navy-dark);
+}
+.calc-history {
+  max-height: 82px;
+  overflow-y: auto;
+  padding: 4px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--ink);
+}
+.calc-entry { display: flex; justify-content: space-between; padding: 1px 0; border-bottom: 1px dotted var(--line-soft); }
+.calc-entry strong { color: var(--navy-dark); }
+.calc-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: #ffffff;
+  border-top: 1px solid var(--line);
+}
+.calc-input-row span { font-weight: 800; color: var(--navy); }
+.calc-input-row input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: transparent;
+}
+
+/* Sync Center & Step-by-Step Guide */
+.sync-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 12px;
+}
+.sync-ip-box {
+  padding: 10px 12px;
+  background: #fffbe6;
+  border: 1px solid var(--gold-border);
+  border-radius: 2px;
+  margin: 8px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy-deep);
+}
+.sync-steps {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+.sync-step {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  background: #fafcff;
+}
+.sync-step-num {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--navy);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 2px;
+}
+.sync-step strong { display: block; color: var(--navy-dark); font-size: 12px; margin-bottom: 2px; }
+.sync-step p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+/* Subtle Zebra Striping on Report Tables */
+.table-panel tbody tr:nth-child(even):not(.tally-coa-group):not(.statement-total):not(:hover) {
+  background: #fafcff;
 }
 
 @media print {

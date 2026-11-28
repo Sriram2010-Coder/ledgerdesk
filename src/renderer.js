@@ -1,4 +1,4 @@
-const state = { workspace: null, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
+const state = { workspace: null, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, groupSummaryData: null, monthlySummaryData: null, monthlyLedgerId: '', syncInfo: null, calcHistory: [], taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
@@ -47,7 +47,10 @@ const GO_TO_COMMANDS = [
   ['Recurring Vouchers', 'Manage templates for scheduled posting', 'recurring-vouchers'],
   ['Voucher Numbering', 'Configure prefixes and sequences per voucher type', 'voucher-numbering'],
   ['Voucher Search', 'Find vouchers by narration, type, date, or amount', 'voucher-search'],
-  ['Ratio Analysis', 'Working capital, liquidity, and profitability ratios', 'ratio-analysis']
+  ['Ratio Analysis', 'Working capital, liquidity, and profitability ratios', 'ratio-analysis'],
+  ['Group Summary', 'Aggregated balances by account group', 'group-summary'],
+  ['Monthly Summary', 'Month-by-month debits, credits, and voucher counts', 'monthly-summary'],
+  ['Mobile Sync & Step-by-Step Guide', 'Wi-Fi IP, port 4789, and Android sync instructions', 'sync-center']
 ];
 
 function escapeHtml(value) {
@@ -137,12 +140,13 @@ function navigateGoTo(command) {
     state.view = 'books'; state.booksTab = 'bankRecon'; state.booksData = null;
     state.bankReconLedgerId = state.bankReconLedgerId || state.workspace.ledgers.find((ledger) => ledger.group_name === 'Bank Accounts')?.id || '';
   }
+  if (command === 'sync-center') state.view = 'syncCenter';
   const reportCommands = {
     'trial-balance': 'trialBalance', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
     'gst-summary': 'gstSummary', 'stock-summary': 'stockSummary', 'cash-flow': 'cashFlow',
     'comparative-trial': 'comparativeTrial', 'comparative-pl': 'comparativePl',
     'budget-report': 'budgetReport', 'cost-centre-report': 'costCentreReport',
-    'ratio-analysis': 'ratioAnalysis'
+    'ratio-analysis': 'ratioAnalysis', 'group-summary': 'groupSummary', 'monthly-summary': 'monthlySummary'
   };
   if (reportCommands[command]) { state.view = 'reports'; state.report = reportCommands[command]; }
   if (command === 'receivables' || command === 'payables') {
@@ -155,6 +159,8 @@ function navigateGoTo(command) {
   if (state.view === 'reports' && state.report === 'cashFlow') refreshCashFlow();
   if (state.view === 'reports' && state.report === 'budgetReport') refreshBudgetReport();
   if (state.view === 'reports' && state.report === 'costCentreReport') refreshCostCentreReport();
+  if (state.view === 'reports' && state.report === 'groupSummary') refreshGroupSummary();
+  if (state.view === 'reports' && state.report === 'monthlySummary') refreshMonthlySummary();
   if (state.view === 'budgets') refreshBudgetReport();
   if (state.view === 'reports' && state.report === 'comparativeTrial') {
     const c = state.workspace.activeCompany;
@@ -257,6 +263,7 @@ function dashboard() {
     '<div class="tally-menu-section">Utilities</div>' +
     tallyMenuItem('Banking', 'Y', 'data-view="bankingMenu"') +
     tallyMenuItem('Voucher Search', 'F', 'data-view="voucherSearch"', 'Ctrl+F') +
+    tallyMenuItem('Mobile Sync & Guide', 'Z', 'data-action="sync-center"') +
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Reports</div>' +
     tallyMenuItem('Balance Sheet', 'B', 'data-action="balance-sheet"') +
@@ -848,6 +855,62 @@ function outstandingsReport() {
   return '<div class=\"report-tabs\"><button class=\"report-tab' + (isReceivable ? ' active' : '') + '\" data-outstanding-type=\"Receivable\">Receivables</button><button class=\"report-tab' + (!isReceivable ? ' active' : '') + '\" data-outstanding-type=\"Payable\">Payables</button></div><div class=\"section-toolbar\"><span>' + bills.length + ' open bills · ' + overdueCount + ' overdue · Total ' + inrFromMinor(total) + '</span></div><div class=\"aging-grid\">' + bucketCards + '</div><section class=\"panel table-panel\"><div class=\"table-wrap\"><table><thead><tr><th>PARTY</th><th>BILL</th><th>DATE</th><th>DUE DATE</th><th class=\"numeric\">OVERDUE DAYS</th><th class=\"numeric\">ORIGINAL (₹)</th><th class=\"numeric\">SETTLED (₹)</th><th class=\"numeric\">BALANCE (₹)</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section><p class=\"module-note\">Ageing is based on due date. Receipt/payment allocations made from this report are bill-specific; general on-account allocations are not included.</p>';
 }
 
+function syncCenterPage() {
+  const company = state.workspace?.activeCompany;
+  const info = state.syncInfo;
+  const primaryIp = info?.addresses?.[0] ? `${info.addresses[0]}:${info.port || 4789}` : 'Start Desktop app on Wi-Fi';
+  const allIps = (info?.addresses || []).map((ip) => `${ip}:${info?.port || 4789}`).join('  ·  ') || '—';
+  return heading('MOBILE INTERLINK (Z: SYNC)', 'Mobile Sync & Step-by-Step Guide', 'Connect LedgerDesk Mobile (Android) with this Desktop workspace over local Wi-Fi or .sqlite backup.') +
+    '<div class="sync-grid">' +
+      '<section class="panel"><div class="panel-heading"><div><h2>Desktop Sync Server</h2><p>' + (info?.listening ? 'Active and listening on port ' + info.port : 'Checking server status…') + '</p></div></div>' +
+        '<div style="padding:12px">' +
+          '<div class="eyebrow">ENTER THIS ON ANDROID</div>' +
+          '<div class="sync-ip-box"><span>' + escapeHtml(primaryIp) + '</span><button type="button" class="row-action" data-action="copy-sync-ip" data-ip="' + escapeHtml(primaryIp) + '">Copy IP</button></div>' +
+          '<p class="module-note">All detected LAN IPs: <strong>' + escapeHtml(allIps) + '</strong></p>' +
+          '<p class="module-note">Active company: <strong>' + escapeHtml(company?.name || 'None selected') + '</strong> (' + (state.workspace?.totals?.vouchers || 0) + ' vouchers)</p>' +
+          '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="button button-primary" data-action="backup">Save .sqlite Backup (Y)</button>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
+      '<section class="panel"><div class="panel-heading"><div><h2>Step-by-Step Sync Instructions (Wi-Fi)</h2><p>Follow these 6 steps to link Android with Desktop</p></div></div>' +
+        '<div class="sync-steps">' +
+          '<div class="sync-step"><div class="sync-step-num">1</div><div><strong>Connect Both Devices to the Same Wi-Fi</strong><p>Make sure your Android phone and this computer are on the exact same Wi-Fi router (not mobile data or an isolated guest Wi-Fi).</p></div></div>' +
+          '<div class="sync-step"><div class="sync-step-num">2</div><div><strong>Allow Firewall Access (If Prompted)</strong><p>On macOS/Windows, click <em>Allow</em> if the firewall asks about incoming connections for LedgerDesk / Electron on port 4789.</p></div></div>' +
+          '<div class="sync-step"><div class="sync-step-num">3</div><div><strong>Open LedgerDesk Mobile → Sync</strong><p>Tap <em>Sync</em> in the top-right or bottom bar of the Android app.</p></div></div>' +
+          '<div class="sync-step"><div class="sync-step-num">4</div><div><strong>Enter Desktop IP &amp; Test Connection</strong><p>Type <code>' + escapeHtml(primaryIp) + '</code> and tap <em>Test Connection</em>. You should see <em>Connected! Active company: ' + escapeHtml(company?.name || '...') + '</em>.</p></div></div>' +
+          '<div class="sync-step"><div class="sync-step-num">5</div><div><strong>Pull Desktop Data to Android</strong><p>Tap <em>Pull from Desktop</em> on Android to copy your companies, ledgers, and vouchers onto your phone.</p></div></div>' +
+          '<div class="sync-step"><div class="sync-step-num">6</div><div><strong>Push New Mobile Vouchers to Desktop</strong><p>In Android <em>Vouchers</em>, check <em>Also push to LedgerDesk Desktop over Wi-Fi</em> before tapping <em>Accept</em> — Desktop updates live.</p></div></div>' +
+        '</div>' +
+      '</section>' +
+    '</div>';
+}
+
+function groupSummaryReport() {
+  const data = state.groupSummaryData;
+  if (!data) return '<section class="panel books-empty">Loading Group Summary…</section>';
+  const rows = data.rows.length
+    ? data.rows.map((r) => '<tr><td><strong>' + escapeHtml(r.group_name) + '</strong></td><td class="numeric">' + r.ledger_count + '</td><td class="numeric">' + inrFromMinor(r.period_debits) + '</td><td class="numeric">' + inrFromMinor(r.period_credits) + '</td><td class="numeric">' + (r.closing_debit_minor ? inrFromMinor(r.closing_debit_minor) : '—') + '</td><td class="numeric">' + (r.closing_credit_minor ? inrFromMinor(r.closing_credit_minor) : '—') + '</td></tr>').join('')
+    : emptyRow(6, 'No account groups found.');
+  return '<div class="section-toolbar"><span>Group-wise aggregated balances as at ' + escapeHtml(formatDate(data.asAt)) + '</span></div>' +
+    '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>ACCOUNT GROUP</th><th class="numeric">LEDGERS</th><th class="numeric">PERIOD DEBIT</th><th class="numeric">PERIOD CREDIT</th><th class="numeric">CLOSING DR</th><th class="numeric">CLOSING CR</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
+
+function monthlySummaryReport() {
+  const data = state.monthlySummaryData;
+  const ledgerOpts = '<option value="">All ledgers</option>' + (state.workspace.ledgers || [])
+    .map((l) => '<option value="' + escapeHtml(l.id) + '"' + (l.id === state.monthlyLedgerId ? ' selected' : '') + '>' + escapeHtml(l.name) + '</option>').join('');
+  const filter = '<form id="monthly-summary-form" class="books-filters"><label class="field books-ledger-picker">Ledger<select name="ledgerId">' + ledgerOpts + '</select></label><button class="button button-quiet" type="submit">Apply</button></form>';
+  if (!data) return filter + '<section class="panel books-empty">Loading Monthly Summary…</section>';
+  const rows = data.rows.length
+    ? data.rows.map((r) => {
+      const monthLabel = new Date(r.month + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      return '<tr><td><strong>' + escapeHtml(monthLabel) + '</strong></td><td class="numeric">' + r.voucher_count + '</td><td class="numeric">' + inrFromMinor(r.debit_minor) + '</td><td class="numeric">' + inrFromMinor(r.credit_minor) + '</td></tr>';
+    }).join('')
+    : emptyRow(4, 'No posted voucher activity yet.');
+  return filter + '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>MONTH</th><th class="numeric">VOUCHERS</th><th class="numeric">TOTAL DEBIT (₹)</th><th class="numeric">TOTAL CREDIT (₹)</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+}
+
 function ratioAnalysisReport() {
   const bs = state.workspace.balanceSheet || { assets: [], liabilities: [] };
   const pl = state.workspace.profitAndLoss || { incomeTotalMinor: 0, expenseTotalMinor: 0, netProfitMinor: 0 };
@@ -891,23 +954,26 @@ function reportsPage() {
   const company = state.workspace.activeCompany;
   if (!company) return dashboard();
   const tabs = [
-    ['trialBalance', 'Trial balance'], ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Profit & loss'],
+    ['trialBalance', 'Trial balance'], ['groupSummary', 'Group summary'], ['monthlySummary', 'Monthly summary'],
+    ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Profit & loss'],
     ['comparativePl', 'Comparative P&L'], ['balanceSheet', 'Balance sheet'], ['ratioAnalysis', 'Ratio analysis'],
     ['budgetReport', 'Budget variance'], ['costCentreReport', 'Cost centres'], ['gstSummary', 'GST summary'],
     ['stockSummary', 'Stock summary'], ['outstandings', 'Outstandings'], ['cashFlow', 'Cash flow']
   ].map(([key, title]) => '<button class=\"report-tab' + (state.report === key ? ' active' : '') + '\" data-report=\"' + key + '\">' + title + '</button>').join('');
   const reportBody = state.report === 'profitAndLoss'
     ? profitAndLossReport()
-    : state.report === 'comparativeTrial' ? comparativeTrialBalanceReport()
-      : state.report === 'comparativePl' ? comparativePLReport()
-        : state.report === 'balanceSheet' ? balanceSheetReport()
-          : state.report === 'ratioAnalysis' ? ratioAnalysisReport()
-            : state.report === 'budgetReport' ? budgetReportTab()
-              : state.report === 'costCentreReport' ? costCentreReportTab()
-                : state.report === 'gstSummary' ? gstSummaryReport()
-                  : state.report === 'stockSummary' ? stockSummaryReport()
-                    : state.report === 'outstandings' ? outstandingsReport()
-                      : state.report === 'cashFlow' ? cashFlowReport() : trialBalanceReport();
+    : state.report === 'groupSummary' ? groupSummaryReport()
+      : state.report === 'monthlySummary' ? monthlySummaryReport()
+        : state.report === 'comparativeTrial' ? comparativeTrialBalanceReport()
+          : state.report === 'comparativePl' ? comparativePLReport()
+            : state.report === 'balanceSheet' ? balanceSheetReport()
+              : state.report === 'ratioAnalysis' ? ratioAnalysisReport()
+                : state.report === 'budgetReport' ? budgetReportTab()
+                  : state.report === 'costCentreReport' ? costCentreReportTab()
+                    : state.report === 'gstSummary' ? gstSummaryReport()
+                      : state.report === 'stockSummary' ? stockSummaryReport()
+                        : state.report === 'outstandings' ? outstandingsReport()
+                          : state.report === 'cashFlow' ? cashFlowReport() : trialBalanceReport();
   return heading('FINANCIAL REPORTS', 'Reports', 'Account balances and financial statements for ' + company.name + ' (Click any ledger to drill down)') +
     '<div class=\"report-tabs\">' + tabs + '</div>' + reportBody +
     '<p class=\"module-note\">Trial balance and balance sheet include opening balances and posted vouchers dated through today. Profit and loss covers the active financial year.</p>';
@@ -1228,6 +1294,70 @@ async function refreshGstSummary() {
   } catch (error) { state.gstSummary = null; notify(error.message); }
 }
 
+async function refreshGroupSummary() {
+  try {
+    state.groupSummaryData = await window.ledgerDesk.getGroupSummary();
+    if (state.view === 'reports' && state.report === 'groupSummary') render();
+  } catch (error) { state.groupSummaryData = null; notify(error.message); }
+}
+
+async function refreshMonthlySummary(ledgerId = state.monthlyLedgerId) {
+  state.monthlyLedgerId = ledgerId || '';
+  try {
+    state.monthlySummaryData = await window.ledgerDesk.getMonthlySummary({ ledgerId: state.monthlyLedgerId });
+    if (state.view === 'reports' && state.report === 'monthlySummary') render();
+  } catch (error) { state.monthlySummaryData = null; notify(error.message); }
+}
+
+function evaluateCalcExpression(expr) {
+  const tokens = String(expr || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?|[+\-*/()])/g);
+  if (!tokens || tokens.join('') !== String(expr || '').replace(/[\s,]/g, '')) {
+    throw new Error('Use numbers and +, -, *, /, ( ) only.');
+  }
+  let pos = 0;
+  function parseExpr() {
+    let val = parseTerm();
+    while (tokens[pos] === '+' || tokens[pos] === '-') {
+      const op = tokens[pos++];
+      const rhs = parseTerm();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  }
+  function parseTerm() {
+    let val = parseFactor();
+    while (tokens[pos] === '*' || tokens[pos] === '/') {
+      const op = tokens[pos++];
+      const rhs = parseFactor();
+      if (op === '/' && rhs === 0) throw new Error('Cannot divide by zero.');
+      val = op === '*' ? val * rhs : val / rhs;
+    }
+    return val;
+  }
+  function parseFactor() {
+    if (tokens[pos] === '-') { pos++; return -parseFactor(); }
+    if (tokens[pos] === '(') {
+      pos++;
+      const val = parseExpr();
+      if (tokens[pos++] !== ')') throw new Error('Unclosed parenthesis.');
+      return val;
+    }
+    const num = Number(tokens[pos++]);
+    if (Number.isNaN(num)) throw new Error('Invalid expression.');
+    return num;
+  }
+  const result = parseExpr();
+  if (pos !== tokens.length || !Number.isFinite(result)) throw new Error('Invalid expression.');
+  return result;
+}
+
+function toggleCalculator() {
+  const pane = $('#calculator-pane');
+  if (!pane) return;
+  pane.hidden = !pane.hidden;
+  if (!pane.hidden) $('#calc-input')?.focus();
+}
+
 async function refreshBudgetReport() {
   try {
     state.budgetData = await window.ledgerDesk.getBudgetReport();
@@ -1362,7 +1492,7 @@ function render() {
   const views = {
     overview: dashboard, createMaster: createMasterMenu, alterMaster: alterMasterMenu,
     moreReports: displayMoreReportsMenu, bankingMenu: bankingMenu, voucherEntry: voucherEntryPage,
-    invoiceEntry: invoiceEntryPage, features: featuresPage,
+    invoiceEntry: invoiceEntryPage, features: featuresPage, syncCenter: syncCenterPage,
     vouchers: vouchersPage, orders: ordersPage, fulfillments: fulfillmentDocumentsPage,
     ledgers: ledgersPage, masters: mastersPage, books: booksPage, reports: reportsPage,
     costCentres: costCentresPage, budgets: budgetsPage, currencies: currenciesPage,
@@ -1387,7 +1517,7 @@ function render() {
     overview: 'Gateway of LedgerDesk', createMaster: 'Gateway of LedgerDesk > Master Creation',
     alterMaster: 'Gateway of LedgerDesk > Master Alteration', moreReports: 'Gateway of LedgerDesk > Display More Reports',
     bankingMenu: 'Gateway of LedgerDesk > Banking', voucherEntry: 'Accounting Voucher Creation',
-    invoiceEntry: 'Tax Invoice Entry', features: 'Company Features (F11)',
+    invoiceEntry: 'Tax Invoice Entry', features: 'Company Features (F11)', syncCenter: 'Mobile Sync & Step-by-Step Guide',
     vouchers: 'Gateway > Voucher Register', orders: 'Gateway > Orders',
     fulfillments: 'Gateway > Delivery & Receipt Notes', ledgers: 'Gateway > Chart of Accounts',
     masters: 'Gateway > Masters', books: 'Gateway > Display > Account Books', reports: 'Gateway > Display > Reports',
@@ -2144,6 +2274,8 @@ function bindEvents() {
       if (state.report === 'cashFlow') refreshCashFlow();
       if (state.report === 'budgetReport') refreshBudgetReport();
       if (state.report === 'costCentreReport') refreshCostCentreReport();
+      if (state.report === 'groupSummary') refreshGroupSummary();
+      if (state.report === 'monthlySummary') refreshMonthlySummary();
       return;
     }
     const outstandingTypeButton = event.target.closest('[data-outstanding-type]');
@@ -2216,7 +2348,13 @@ function bindEvents() {
     }
     if (action === 'run-shortcut') return runShortcut(actionButton.dataset.shortcut);
     if (action === 'go-to') return openGoTo();
-    if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis'].includes(action)) return navigateGoTo(action);
+    if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
+    if (action === 'toggle-calc') return toggleCalculator();
+    if (action === 'copy-sync-ip') {
+      const ip = actionButton.dataset.ip || '';
+      navigator.clipboard?.writeText(ip).then(() => notify('Copied ' + ip + ' to clipboard.')).catch(() => notify('IP: ' + ip));
+      return;
+    }
     if (action === 'drill-ledger') {
       state.booksLedgerId = actionButton.dataset.id;
       state.booksTab = 'ledger';
@@ -2627,6 +2765,27 @@ function bindEvents() {
         notify(input.id ? 'Voucher updated.' : 'Voucher accepted and posted.');
       } catch (error) { notify(error.message); }
     }
+    if (event.target.id === 'calc-form') {
+      event.preventDefault();
+      const input = $('#calc-input');
+      const expr = input.value.trim();
+      if (!expr) return;
+      try {
+        const result = evaluateCalcExpression(expr);
+        const formatted = Number.isInteger(result) ? String(result) : result.toFixed(4).replace(/\.?0+$/, '');
+        state.calcHistory.push({ expr, formatted });
+        if (state.calcHistory.length > 20) state.calcHistory.shift();
+        $('#calc-history').innerHTML = state.calcHistory.map((item) => '<div class="calc-entry"><span>' + escapeHtml(item.expr) + '</span><strong>= ' + escapeHtml(item.formatted) + '</strong></div>').join('');
+        $('#calc-history').scrollTop = $('#calc-history').scrollHeight;
+        input.value = '';
+      } catch (error) { notify(error.message); }
+      return;
+    }
+    if (event.target.id === 'monthly-summary-form') {
+      event.preventDefault();
+      refreshMonthlySummary(event.target.elements.ledgerId.value);
+      return;
+    }
     if (event.target.id === 'stock-journal-form') {
       event.preventDefault();
       await saveStockJournal(event);
@@ -2819,6 +2978,11 @@ function bindEvents() {
           }
         }
       }
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'n' && !$$('dialog[open]').length) {
+      event.preventDefault();
+      toggleCalculator();
+      return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'f') {
       event.preventDefault();
@@ -3116,6 +3280,7 @@ async function start() {
   try {
     state.workspace = await window.ledgerDesk.loadWorkspace();
     const syncInfo = await window.ledgerDesk.getSyncInfo?.();
+    state.syncInfo = syncInfo || null;
     if (syncInfo?.listening && syncInfo.addresses?.length) {
       const statusRight = $('.status-bar > span:last-child');
       if (statusRight) statusRight.textContent = 'SYNC: ' + syncInfo.addresses[0] + ':' + syncInfo.port + ' · LEDGERDESK 1.3.0';

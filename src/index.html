@@ -17,7 +17,7 @@
       <nav class="horizontal-menu" aria-label="Application menu">
         <button data-action="company-menu"><kbd>K:</kbd> Company</button>
         <button id="backup-button"><kbd>Y:</kbd> Data</button>
-        <button disabled aria-label="Exchange is planned"><kbd>Z:</kbd> Exchange</button>
+        <button data-action="sync-center"><kbd>Z:</kbd> Sync</button>
         <button data-action="go-to" class="goto-trigger"><kbd>G:</kbd> Go To <span class="shortcut-pill">Alt+G</span></button>
         <button data-action="import-bank-statement"><kbd>O:</kbd> Import</button>
         <button data-action="export-vouchers"><kbd>E:</kbd> Export</button>
@@ -41,7 +41,18 @@
       <main id="view" class="view" tabindex="-1"></main>
       <aside id="right-button-bar" class="button-bar" aria-label="Function key shortcuts"></aside>
     </div>
-    <footer class="status-bar"><span id="status-path">Gateway of LedgerDesk</span><span><kbd>Alt+G</kbd> Go To &nbsp; <kbd>↑↓</kbd> Select &nbsp; <kbd>Enter</kbd> Open &nbsp; <kbd>Ctrl+A</kbd> Accept &nbsp; <kbd>Esc</kbd> Back &nbsp; <kbd>F2</kbd> Date &nbsp; <kbd>Ctrl+F</kbd> Search</span><span>LEDGERDESK PRIME · EDU 1.3.0</span></footer>
+    <section id="calculator-pane" class="calculator-pane" hidden>
+      <div class="calc-header">
+        <span>CALCULATOR (Ctrl+N)</span>
+        <button type="button" class="sub-close-btn" data-action="toggle-calc" aria-label="Close calculator">×</button>
+      </div>
+      <div id="calc-history" class="calc-history"></div>
+      <form id="calc-form" class="calc-input-row">
+        <span>=</span>
+        <input id="calc-input" type="text" placeholder="Type expression e.g. 12500 * 18 / 100 and press Enter" autocomplete="off">
+      </form>
+    </section>
+    <footer class="status-bar"><span id="status-path">Gateway of LedgerDesk</span><span><kbd>Alt+G</kbd> Go To &nbsp; <kbd>Ctrl+N</kbd> Calc &nbsp; <kbd>Ctrl+A</kbd> Accept &nbsp; <kbd>Esc</kbd> Back &nbsp; <kbd>F2</kbd> Date &nbsp; <kbd>Ctrl+F</kbd> Search</span><span>LEDGERDESK PRIME · EDU 1.3.0</span></footer>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

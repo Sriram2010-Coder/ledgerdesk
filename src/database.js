@@ -2811,6 +2811,60 @@ class LedgerDatabase {
     return rows;
   }
 
+  getGroupSummary(companyId) {
+    const todayText = localDateText(new Date());
+    const company = asRows(this.database.prepare(
+      'SELECT books_start_date FROM companies WHERE id = ?',
+      [companyId]
+    ))[0];
+    if (!company) throw new Error('That company could not be found.');
+    const rows = asRows(this.database.prepare(
+      'SELECT a.group_name, COUNT(DISTINCT a.id) AS ledger_count, ' +
+      "COALESCE(SUM(CASE WHEN ? >= ? THEN a.opening_debit_minor ELSE 0 END), 0) AS opening_debit_minor, " +
+      "COALESCE(SUM(CASE WHEN ? >= ? THEN a.opening_credit_minor ELSE 0 END), 0) AS opening_credit_minor, " +
+      "COALESCE(SUM(CASE WHEN v.status = 'Posted' AND v.date BETWEEN ? AND ? THEN l.debit_minor ELSE 0 END), 0) AS period_debits, " +
+      "COALESCE(SUM(CASE WHEN v.status = 'Posted' AND v.date BETWEEN ? AND ? THEN l.credit_minor ELSE 0 END), 0) AS period_credits " +
+      'FROM ledgers a LEFT JOIN voucher_lines l ON l.ledger_id = a.id ' +
+      'LEFT JOIN vouchers v ON v.id = l.voucher_id AND v.company_id = a.company_id ' +
+      'WHERE a.company_id = ? GROUP BY a.group_name ORDER BY a.group_name',
+      [todayText, company.books_start_date, todayText, company.books_start_date, company.books_start_date, todayText, company.books_start_date, todayText, companyId]
+    )).map((row) => {
+      const netMinor = Number(row.opening_debit_minor) - Number(row.opening_credit_minor)
+        + Number(row.period_debits) - Number(row.period_credits);
+      return {
+        ...row,
+        net_minor: netMinor,
+        closing_debit_minor: Math.max(netMinor, 0),
+        closing_credit_minor: Math.max(-netMinor, 0)
+      };
+    });
+    return { asAt: todayText, rows };
+  }
+
+  getMonthlySummary(companyId, input) {
+    const ledgerId = input?.ledgerId ? String(input.ledgerId) : '';
+    const company = asRows(this.database.prepare(
+      'SELECT books_start_date, fiscal_start_month FROM companies WHERE id = ?',
+      [companyId]
+    ))[0];
+    if (!company) throw new Error('That company could not be found.');
+    const todayText = localDateText(new Date());
+    const params = [companyId, 'Posted', company.books_start_date, todayText];
+    let sql = "SELECT strftime('%Y-%m', v.date) AS month, " +
+      'COUNT(DISTINCT v.id) AS voucher_count, ' +
+      'COALESCE(SUM(l.debit_minor), 0) AS debit_minor, ' +
+      'COALESCE(SUM(l.credit_minor), 0) AS credit_minor ' +
+      'FROM vouchers v JOIN voucher_lines l ON l.voucher_id = v.id ' +
+      'WHERE v.company_id = ? AND v.status = ? AND v.date BETWEEN ? AND ?';
+    if (ledgerId) {
+      sql += ' AND l.ledger_id = ?';
+      params.push(ledgerId);
+    }
+    sql += " GROUP BY strftime('%Y-%m', v.date) ORDER BY month";
+    const rows = asRows(this.database.prepare(sql, params));
+    return { ledgerId, rows };
+  }
+
   close() {
     if (this.database) this.database.close();
   }
