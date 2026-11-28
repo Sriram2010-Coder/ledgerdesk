@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.LedgerDeskMobile" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1D365D</item>
+    </style>
+</resources>

@@ -1,5 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { LedgerDatabase } = require('./database');
@@ -7,6 +9,8 @@ const { parseCsv } = require('./csv');
 
 let database;
 let mainWindow;
+let syncServer;
+const SYNC_PORT = 4789;
 const selectedBankStatements = new Map();
 
 function handle(channel, operation) {
@@ -171,11 +175,81 @@ function createWindow() {
   });
 }
 
+function localLanAddresses() {
+  const interfaces = os.networkInterfaces();
+  const addresses = [];
+  for (const list of Object.values(interfaces)) {
+    for (const info of list || []) {
+      if (info.family === 'IPv4' && !info.internal) addresses.push(info.address);
+    }
+  }
+  return addresses;
+}
+
+function startSyncServer() {
+  syncServer = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      return res.end();
+    }
+    if (req.method === 'GET' && req.url === '/api/sync/status') {
+      const state = database.getWorkspaceState();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        app: 'LedgerDesk',
+        version: '1.3.0',
+        activeCompany: state.activeCompany?.name || null,
+        companyId: state.activeCompany?.id || null,
+        vouchers: state.totals?.vouchers || 0,
+        ledgers: state.ledgers?.length || 0,
+        addresses: localLanAddresses(),
+        port: SYNC_PORT
+      }));
+    }
+    if (req.method === 'GET' && req.url === '/api/sync/database') {
+      const bytes = Buffer.from(database.database.export());
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': bytes.length
+      });
+      return res.end(bytes);
+    }
+    if (req.method === 'POST' && req.url === '/api/sync/voucher') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 1024 * 1024) req.destroy();
+      });
+      req.on('end', () => {
+        try {
+          const payload = JSON.parse(body || '{}');
+          const companyId = payload.companyId || activeCompanyId();
+          const state = database.createVoucher(companyId, payload);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, vouchers: state.totals?.vouchers || 0 }));
+        } catch (error) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : 'Sync failed' }));
+        }
+      });
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Not found' }));
+  });
+  syncServer.on('error', () => {});
+  syncServer.listen(SYNC_PORT, '0.0.0.0');
+}
+
 app.whenReady().then(async () => {
   const databasePath = path.join(app.getPath('userData'), 'ledgerdesk.sqlite');
   fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   database = await LedgerDatabase.open(databasePath);
   registerHandlers();
+  startSyncServer();
   createWindow();
 
   app.on('activate', () => {
@@ -188,5 +262,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  if (syncServer) syncServer.close();
   if (database) database.close();
 });
