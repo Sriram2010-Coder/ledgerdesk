@@ -2,18 +2,15 @@
 
 LedgerDesk is an independent, local-first educational accounting application for **macOS (Apple Silicon & Intel)**, **Windows**, and **Android**. Its Gateway screen and shortcut navigation follow the structure of publicly documented TallyPrime screens so learners can recognize the workflow. It uses original code, styling, and assets; it does not copy TallyPrime branding or product assets.
 
-## Download (All 4 Devices)
+## Download (Desktop)
 
-Prebuilt installers and packages are published on the [**GitHub Releases**](https://github.com/Sriram2010-Coder/ledgerdesk/releases) page:
+Prebuilt packages are published on the [**GitHub Releases**](https://github.com/Sriram2010-Coder/ledgerdesk/releases) page:
 
 | Device / Platform | Architecture | Package File | How to Run |
 |---|---|---|---|
 | **macOS (M-Series / Apple Silicon)** | `arm64` | `LedgerDesk-darwin-arm64-*.zip` | Unzip and open `LedgerDesk.app` |
 | **macOS (Intel)** | `x64` | `LedgerDesk-darwin-x64-*.zip` | Unzip and open `LedgerDesk.app` |
 | **Windows (64-bit)** | `x64` | `LedgerDesk-win32-x64-*.zip` | Unzip and run `LedgerDesk.exe` |
-| **Android (Mobile)** | Universal | `app-debug.apk` | Install the APK on Android 8.0+ |
-
-> **Android ↔ Desktop Interlink:** LedgerDesk Mobile (`android/`) shares the same SQLite schema and syncs directly with LedgerDesk Desktop over local Wi-Fi (port `4789`) or via `.sqlite` backup import/export.
 
 ## Current build
 
