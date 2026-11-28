@@ -1,5 +1,6 @@
 package com.ledgerdesk.mobile
 
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -66,11 +67,12 @@ class MainActivity : ComponentActivity() {
 fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("ledgerdesk_prefs", Context.MODE_PRIVATE) }
     var snapshot by remember { mutableStateOf(db.loadWorkspace()) }
     var screen by remember { mutableStateOf(Screen.GATEWAY) }
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
-    var syncHost by remember { mutableStateOf("192.168.1.10:4789") }
+    var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
 
     fun reload() {
         snapshot = db.loadWorkspace()
@@ -232,7 +234,10 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 Screen.RATIO_ANALYSIS -> RatioAnalysisScreen(snapshot)
                 Screen.SYNC -> SyncScreen(
                     host = syncHost,
-                    onHostChange = { syncHost = it },
+                    onHostChange = {
+                        syncHost = it
+                        prefs.edit().putString("sync_host", it).apply()
+                    },
                     onPullFromDesktop = {
                         scope.launch {
                             runCatching {

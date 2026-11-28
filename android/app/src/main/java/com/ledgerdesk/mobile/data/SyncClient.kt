@@ -21,16 +21,21 @@ object SyncClient {
             connectTimeout = 5000
             readTimeout = 5000
         }
-        val code = conn.responseCode
-        val text = conn.inputStream.bufferedReader().readText()
-        if (code !in 200..299) error("Desktop returned HTTP $code")
-        val json = JSONObject(text)
-        DesktopSyncStatus(
-            activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
-            companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
-            vouchers = json.optInt("vouchers", 0),
-            ledgers = json.optInt("ledgers", 0)
-        )
+        try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.readText().orEmpty()
+            if (code !in 200..299) error("Desktop returned HTTP $code: $text")
+            val json = JSONObject(text)
+            DesktopSyncStatus(
+                activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
+                companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
+                vouchers = json.optInt("vouchers", 0),
+                ledgers = json.optInt("ledgers", 0)
+            )
+        } finally {
+            conn.disconnect()
+        }
     }
 
     suspend fun pullDatabase(hostAndPort: String): ByteArray = withContext(Dispatchers.IO) {
@@ -39,8 +44,12 @@ object SyncClient {
             connectTimeout = 8000
             readTimeout = 15000
         }
-        if (conn.responseCode !in 200..299) error("Failed to download database (HTTP ${conn.responseCode})")
-        conn.inputStream.readBytes()
+        try {
+            if (conn.responseCode !in 200..299) error("Failed to download database (HTTP ${conn.responseCode})")
+            conn.inputStream.readBytes()
+        } finally {
+            conn.disconnect()
+        }
     }
 
     suspend fun pushVoucher(
