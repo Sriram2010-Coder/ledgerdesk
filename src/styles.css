@@ -22,7 +22,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 12px; line-height: 1.4; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 13px; line-height: 1.5; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 
@@ -80,20 +80,20 @@ button { cursor: pointer; }
 .horizontal-menu {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 .horizontal-menu button {
   border: 0;
   background: transparent;
   color: #dce7f5;
-  padding: 6px 9px;
+  padding: 7px 11px;
   border-radius: 2px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
 }
 .horizontal-menu button kbd {
   font-family: inherit;
@@ -158,11 +158,11 @@ button { cursor: pointer; }
 .sub-header {
   background: var(--ice);
   border-bottom: 1px solid var(--line);
-  padding: 4px 14px;
+  padding: 7px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--navy-dark);
 }
@@ -172,14 +172,14 @@ button { cursor: pointer; }
 .work-area {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 114px;
+  grid-template-columns: minmax(0, 1fr) 126px;
   overflow: hidden;
   background: var(--white);
 }
 .view {
   width: 100%;
   min-width: 0;
-  padding: 12px 16px 24px;
+  padding: 16px 22px 28px;
   overflow: auto;
   outline: none;
   background: var(--white);
@@ -189,25 +189,25 @@ button { cursor: pointer; }
 .button-bar {
   background: var(--ice-soft);
   border-left: 1px solid var(--line);
-  padding: 5px 4px;
+  padding: 7px 6px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   overflow-y: auto;
 }
 .shortcut-button {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   width: 100%;
-  min-height: 28px;
-  padding: 4px 6px;
+  min-height: 31px;
+  padding: 5px 8px;
   border: 1px solid #c3d1e0;
   border-radius: 2px;
   background: linear-gradient(180deg, #ffffff 0%, #eaf1f8 100%);
   color: var(--ink);
   text-align: left;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 .shortcut-button:hover {
@@ -230,15 +230,15 @@ button { cursor: pointer; }
 
 /* Bottom Status Bar */
 .status-bar {
-  min-height: 24px;
+  min-height: 28px;
   background: var(--ice);
   border-top: 1px solid var(--line);
-  padding: 3px 12px;
+  padding: 5px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  font-size: 10px;
+  gap: 16px;
+  font-size: 11px;
   color: var(--navy-dark);
 }
 .status-bar kbd {
@@ -349,7 +349,7 @@ button { cursor: pointer; }
   background: #f5f8fc;
 }
 .tally-menu-box {
-  width: min(350px, 100%);
+  width: min(410px, 100%);
   border: 1px solid #9cb4d0;
   background: var(--menu-bg);
   box-shadow: 0 2px 10px rgba(21, 40, 71, 0.08);
@@ -358,37 +358,37 @@ button { cursor: pointer; }
   background: var(--navy);
   color: #ffffff;
   text-align: center;
-  padding: 7px 12px;
-  font-size: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.3px;
 }
 .tally-menu-body {
-  padding: 6px 0;
+  padding: 8px 0;
 }
 .tally-menu-section {
-  padding: 7px 18px 3px;
-  font-size: 9px;
+  padding: 10px 18px 4px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.9px;
+  letter-spacing: 1px;
   color: #6a7d96;
   text-transform: uppercase;
   text-align: center;
 }
 .tally-menu-divider {
   height: 1px;
-  margin: 5px 14px;
+  margin: 7px 16px;
   background: #d5e0ec;
 }
 .tally-menu-item {
   width: 100%;
   border: 0;
   background: transparent;
-  padding: 5px 22px;
+  padding: 8px 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink);
   text-align: left;
@@ -491,17 +491,17 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th {
   background: #edf3fa;
   color: var(--navy-dark);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.4px;
-  padding: 7px 10px;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 td {
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-top: 1px solid var(--line-soft);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink);
 }
 tbody tr:hover { background: #fffbe6; }
@@ -556,9 +556,9 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .report-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px;
-  margin-bottom: 10px;
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 12px;
   background: var(--ice-soft);
   border: 1px solid var(--line);
   border-radius: 2px;
@@ -568,8 +568,8 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-radius: 2px;
   background: transparent;
   color: var(--navy-dark);
-  padding: 5px 9px;
-  font-size: 11px;
+  padding: 6px 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .report-tab:hover { background: var(--ice); }

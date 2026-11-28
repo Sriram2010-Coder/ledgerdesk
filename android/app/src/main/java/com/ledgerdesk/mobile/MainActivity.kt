@@ -775,19 +775,21 @@ fun SyncScreen(
 ) {
     val scope = rememberCoroutineScope()
     val phoneIps = remember { SyncClient.getDeviceLanIps() }
-    var statusText by remember { mutableStateOf("Scanning local network for LedgerDesk Desktop…") }
+    val usbActive = remember { SyncClient.isUsbTetheringActive() }
+    var statusText by remember { mutableStateOf("Scanning USB / Wi-Fi for LedgerDesk Desktop…") }
     var scanning by remember { mutableStateOf(false) }
 
     fun autoDetect() {
         if (scanning) return
         scanning = true
-        statusText = "Scanning Wi-Fi subnet for LedgerDesk Desktop…"
+        statusText = if (usbActive) "USB Tethering detected · Scanning USB & Wi-Fi for Desktop…" else "Scanning local network for LedgerDesk Desktop…"
         scope.launch {
             val found = SyncClient.discoverDesktop()
             scanning = false
             if (found != null) {
                 onHostChange(found.hostAndPort)
-                statusText = "Auto-detected Desktop at ${found.hostAndPort} · Company: ${found.status.activeCompany ?: "None"} (${found.status.vouchers} vouchers)"
+                val via = if (found.hostAndPort.startsWith("127.0.0.1")) "USB Cable" else if (usbActive) "USB Tethering / LAN" else "Wi-Fi"
+                statusText = "Connected via $via at ${found.hostAndPort} · Company: ${found.status.activeCompany ?: "None"} (${found.status.vouchers} vouchers)"
             } else {
                 statusText = "No Desktop found automatically. Enter IP:4789 shown in Desktop status bar."
             }
@@ -802,11 +804,12 @@ fun SyncScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Live Wi-Fi LAN Sync (Desktop Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        Text("Live USB Tethering & Wi-Fi Sync (Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
         Text(
-            "This Mobile IP: ${phoneIps.joinToString(", ").ifBlank { "Not on Wi-Fi" }}",
+            (if (usbActive) "USB Tethering: ON · " else "") + "Device IP(s): ${phoneIps.joinToString(", ").ifBlank { "None" }}",
             fontSize = 11.sp,
-            color = TallyColors.Muted
+            color = if (usbActive) TallyColors.Green else TallyColors.Muted,
+            fontWeight = if (usbActive) FontWeight.Bold else FontWeight.Normal
         )
         OutlinedTextField(
             value = host,

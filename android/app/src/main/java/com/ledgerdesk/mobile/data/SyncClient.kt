@@ -26,20 +26,38 @@ data class DiscoveredDesktop(
 
 object SyncClient {
     fun getDeviceLanIps(): List<String> {
-        val ips = mutableListOf<String>()
+        val usbIps = mutableListOf<String>()
+        val wifiIps = mutableListOf<String>()
         runCatching {
             val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
             for (intf in interfaces) {
                 if (!intf.isUp || intf.isLoopback) continue
+                val isUsb = intf.name.startsWith("rndis", ignoreCase = true) ||
+                    intf.name.startsWith("usb", ignoreCase = true) ||
+                    intf.name.startsWith("ncm", ignoreCase = true)
                 for (addr in intf.inetAddresses) {
                     if (addr is Inet4Address && !addr.isLoopbackAddress) {
                         val ip = addr.hostAddress ?: continue
-                        if (!ip.startsWith("169.254.")) ips.add(ip)
+                        if (ip.startsWith("169.254.")) continue
+                        if (isUsb) usbIps.add(ip) else wifiIps.add(ip)
                     }
                 }
             }
         }
-        return ips.distinct()
+        return (usbIps + wifiIps).distinct()
+    }
+
+    fun isUsbTetheringActive(): Boolean {
+        return runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching false
+            interfaces.toList().any { intf ->
+                intf.isUp && (
+                    intf.name.startsWith("rndis", ignoreCase = true) ||
+                    intf.name.startsWith("usb", ignoreCase = true) ||
+                    intf.name.startsWith("ncm", ignoreCase = true)
+                )
+            }
+        }.getOrDefault(false)
     }
 
     suspend fun discoverDesktop(port: Int = 4789): DiscoveredDesktop? = withContext(Dispatchers.IO) {
