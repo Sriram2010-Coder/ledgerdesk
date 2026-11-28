@@ -183,13 +183,20 @@ function createWindow() {
 
 function localLanAddresses() {
   const interfaces = os.networkInterfaces();
-  const addresses = [];
-  for (const list of Object.values(interfaces)) {
+  const preferred = [];
+  const other = [];
+  for (const [name, list] of Object.entries(interfaces)) {
     for (const info of list || []) {
-      if (info.family === 'IPv4' && !info.internal) addresses.push(info.address);
+      if (info.family !== 'IPv4' || info.internal) continue;
+      if (info.address.startsWith('169.254.')) continue;
+      if (/^en\d+/.test(name) || info.address.startsWith('192.168.') || info.address.startsWith('10.')) {
+        preferred.push(info.address);
+      } else {
+        other.push(info.address);
+      }
     }
   }
-  return addresses;
+  return [...new Set([...preferred, ...other])];
 }
 
 function startSyncServer() {
