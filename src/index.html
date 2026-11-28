@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>LedgerDesk</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="product-lockup">
+        <span class="brand-mark" aria-hidden="true">L</span>
+        <div class="brand-text"><strong>LedgerDesk</strong><span class="learning-label">EDU</span></div>
+      </div>
+      <nav class="horizontal-menu" aria-label="Application menu">
+        <button data-action="company-menu"><kbd>K:</kbd> Company</button>
+        <button id="backup-button"><kbd>Y:</kbd> Data</button>
+        <button disabled aria-label="Exchange is planned"><kbd>Z:</kbd> Exchange</button>
+        <button data-action="go-to" class="goto-trigger"><kbd>G:</kbd> Go To <span class="shortcut-pill">Alt+G</span></button>
+        <button data-action="import-bank-statement"><kbd>O:</kbd> Import</button>
+        <button data-action="export-vouchers"><kbd>E:</kbd> Export</button>
+        <button disabled aria-label="Sharing is planned"><kbd>M:</kbd> Share</button>
+        <button data-action="print-screen"><kbd>P:</kbd> Print</button>
+        <button data-action="help"><kbd>F1:</kbd> Help</button>
+      </nav>
+      <div class="top-actions">
+        <div class="company-picker-wrap"><span id="company-heading">No company selected</span><select id="company-picker" aria-label="Active company"></select></div>
+        <button class="button button-primary" id="new-voucher-top">Vouchers</button>
+      </div>
+    </header>
+    <div class="sub-header">
+      <span id="screen-title">Gateway of LedgerDesk</span>
+      <div class="sub-header-right">
+        <span id="screen-company-label">No Company Selected</span>
+        <button type="button" id="screen-close-btn" class="sub-close-btn" title="Close screen (Esc)" aria-label="Close screen">×</button>
+      </div>
+    </div>
+    <div class="work-area">
+      <main id="view" class="view" tabindex="-1"></main>
+      <aside id="right-button-bar" class="button-bar" aria-label="Function key shortcuts"></aside>
+    </div>
+    <footer class="status-bar"><span id="status-path">Gateway of LedgerDesk</span><span><kbd>Alt+G</kbd> Go To &nbsp; <kbd>↑↓</kbd> Select &nbsp; <kbd>Enter</kbd> Open &nbsp; <kbd>Ctrl+A</kbd> Accept &nbsp; <kbd>Esc</kbd> Back &nbsp; <kbd>F2</kbd> Date &nbsp; <kbd>Ctrl+F</kbd> Search</span><span>LEDGERDESK PRIME · EDU 1.3.0</span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="go-to-dialog" class="modal go-to-modal">
+    <div class="go-to-form">
+      <div class="go-to-heading"><div><div class="eyebrow">NAVIGATION</div><h2>Go To</h2><p>Search for a report, master, or voucher task.</p></div><button type="button" class="icon-button" data-close="go-to-dialog" aria-label="Close">×</button></div>
+      <label class="field"><span class="sr-only">Search LedgerDesk</span><input id="go-to-search" type="search" placeholder="Type a report or task" autocomplete="off"></label>
+      <div id="go-to-results" class="go-to-results" role="listbox" aria-label="Navigation results"></div>
+      <div class="go-to-hint"><kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Enter</kbd> Open <kbd>Esc</kbd> Back</div>
+    </div>
+  </dialog>
+
+  <dialog id="bank-import-dialog" class="modal modal-wide">
+    <form id="bank-import-form" class="modal-form">
+      <input name="token" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">BANKING</div><h2>Import bank statement</h2><p>Map the statement columns. Imported rows stay separate from your accounting vouchers.</p></div><button type="button" class="icon-button" data-close="bank-import-dialog" aria-label="Close">×</button></div>
+      <div class="bank-import-file"><span id="bank-import-file-label">Choose a CSV statement to preview its columns.</span><button type="button" class="button button-quiet" id="bank-statement-choose">Choose CSV file</button></div>
+      <div id="bank-import-fields" hidden></div>
+      <div id="bank-import-preview" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="bank-import-dialog">Cancel</button><button type="submit" class="button button-primary" id="bank-import-submit" disabled>Import statement</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="company-dialog" class="modal">
+    <form id="company-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">GET STARTED</div><h2>Create a company</h2><p>Set up a local workspace for your accounts.</p></div><button type="button" class="icon-button" data-close="company-dialog" aria-label="Close">×</button></div>
+      <label class="field">Company name<input name="name" required minlength="2" maxlength="100" placeholder="e.g. Acme Traders"></label>
+      <label class="field">Company state<select name="stateCode" id="company-state" required></select></label>
+      <label class="field">Business address<textarea name="address" rows="2" maxlength="500" placeholder="Address to print on tax invoices"></textarea></label>
+      <label class="field">Financial year begins
+        <select name="fiscalStartMonth">
+          <option value="4" selected>April (India standard)</option><option value="1">January</option>
+          <option value="7">July</option><option value="10">October</option>
+        </select>
+      </label>
+      <label class="field">Books begin on<input name="booksStartDate" type="date" required></label>
+      <div class="form-note">Opening balances apply from this date. The default is the first day of the selected financial year. Country and base currency are India and INR.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="company-dialog">Cancel</button><button class="button button-primary">Create company</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="ledger-dialog" class="modal">
+    <form id="ledger-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">CHART OF ACCOUNTS</div><h2>Add a ledger</h2><p>Ledgers are the accounts used on voucher lines.</p></div><button type="button" class="icon-button" data-close="ledger-dialog" aria-label="Close">×</button></div>
+      <label class="field">Ledger name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Office supplies"></label>
+      <label class="field">Group
+        <select name="groupName" required>
+          <option value="Bank Accounts">Bank Accounts</option><option value="Cash-in-Hand">Cash-in-Hand</option>
+          <option value="Capital Account">Capital Account</option><option value="Current Assets">Current Assets</option>
+          <option value="Current Liabilities">Current Liabilities</option><option value="Duties & Taxes">Duties & Taxes</option>
+          <option value="Direct Expenses">Direct Expenses</option><option value="Indirect Expenses">Indirect Expenses</option>
+          <option value="Direct Incomes">Direct Incomes</option><option value="Indirect Incomes">Indirect Incomes</option>
+          <option value="Purchase Accounts">Purchase Accounts</option><option value="Sales Accounts">Sales Accounts</option>
+          <option value="Fixed Assets">Fixed Assets</option><option value="Investments">Investments</option>
+          <option value="Loans">Loans</option><option value="Loans & Advances">Loans &amp; Advances</option>
+          <option value="Stock-in-Hand">Stock-in-Hand</option><option value="Sundry Creditors">Sundry Creditors</option>
+          <option value="Sundry Debtors">Sundry Debtors</option>
+        </select>
+      </label>
+      <div class="form-row">
+        <label class="field">Opening balance (₹)<input name="openingAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+        <label class="field">Balance side<select name="openingSide"><option value="debit">Debit</option><option value="credit">Credit</option></select></label>
+      </div>
+      <div class="form-note">Opening balances use the company's books starting date. The adjustment ledger balances them automatically. After a ledger has posted transactions, change its balance with an adjustment voucher.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="ledger-dialog">Cancel</button><button class="button button-primary" id="ledger-save">Add ledger</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="voucher-dialog" class="modal modal-wide">
+    <form id="voucher-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">DOUBLE-ENTRY ACCOUNTING</div><h2>New voucher</h2><p>Enter each debit and its matching credit.</p></div><button type="button" class="icon-button" data-close="voucher-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Voucher type<select name="type"><option>Journal</option><option>Payment</option><option>Receipt</option><option>Sales</option><option>Purchase</option><option>Contra</option><option>Credit Note</option><option>Debit Note</option></select></label>
+        <label class="field">Date<input name="date" type="date" required></label>
+      </div>
+      <div class="voucher-lines-head"><span>LEDGER</span><span>COST CENTRE</span><span>DEBIT (₹)</span><span>CREDIT (₹)</span><span></span></div>
+      <div id="voucher-lines" class="voucher-lines"></div>
+      <button type="button" id="add-voucher-line" class="link-button">＋ Add another line</button>
+      <div class="voucher-total"><span>Difference</span><strong id="voucher-difference">₹0.00</strong></div>
+      <label class="field">Narration <span class="optional">OPTIONAL</span><input name="narration" maxlength="500" placeholder="Short note about this transaction"></label>
+      <div id="voucher-history" class="voucher-history" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="voucher-dialog">Cancel</button><button type="submit" class="button button-primary">Save voucher</button></div>
+    </form>
+  </dialog>
+  <dialog id="party-dialog" class="modal">
+    <form id="party-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">PARTY MASTER</div><h2>Add a party</h2><p>Keep customer and supplier details for tax invoices.</p></div><button type="button" class="icon-button" data-close="party-dialog" aria-label="Close">×</button></div>
+      <label class="field">Party name<input name="name" required minlength="2" maxlength="120"></label>
+      <div class="form-row"><label class="field">Role<select name="role"><option>Customer</option><option>Supplier</option><option>Both</option></select></label><label class="field">GST registration<select name="registrationType"><option>Unregistered</option><option>Regular</option><option>Composition</option></select></label></div>
+      <label class="field">State<select name="stateCode" class="gst-state-select" required></select></label>
+      <label class="field">GSTIN<input name="gstin" maxlength="15" autocapitalize="characters" placeholder="15-character GSTIN"></label>
+      <label class="field">Address<textarea name="address" rows="3" maxlength="500"></textarea></label>
+      <label class="field">Default credit period (days)<input name="creditDays" type="number" min="0" max="3650" step="1" value="30" required></label>
+      <div class="form-note">GSTIN format and state prefix are checked locally. Portal verification is not connected.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="party-dialog">Cancel</button><button class="button button-primary" id="party-save">Add party</button></div>
+    </form>
+  </dialog>
+  <dialog id="item-dialog" class="modal">
+    <form id="item-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">ITEM / SERVICE MASTER</div><h2>Add an item or service</h2><p>Set HSN/SAC, unit, default rate, and GST rate.</p></div><button type="button" class="icon-button" data-close="item-dialog" aria-label="Close">×</button></div>
+      <label class="field">Name<input name="name" required minlength="2" maxlength="120"></label>
+      <div class="form-row"><label class="field">Type<select name="kind"><option>Goods</option><option>Service</option></select></label><label class="field">HSN / SAC<input name="hsnSac" inputmode="numeric" maxlength="8" placeholder="2–8 digits"></label></div>
+      <div class="form-row"><label class="field">Unit<input name="unit" required maxlength="20" placeholder="Nos, Kg, Hours"></label><label class="field">GST rate (%)<input name="gstRate" type="number" min="0" max="100" step="0.01" value="18.00" required></label></div>
+      <label class="field">Default unit rate (₹)<input name="unitRate" type="number" min="0.01" step="0.01" value="0.00" required></label>
+      <div class="form-row"><label class="field stock-field">Opening stock quantity<input name="openingQuantity" type="number" min="0" step="0.001" value="0.000" inputmode="decimal"></label><label class="field stock-field">Opening stock value (₹)<input name="openingValue" type="number" min="0" step="0.01" value="0.00" inputmode="decimal"></label></div>
+      <div class="form-row"><label class="field stock-field">Reorder level<input name="reorderQuantity" type="number" min="0" step="0.001" value="0.000" inputmode="decimal"></label><label class="field">Stock group <span class="optional">OPTIONAL</span><select name="stockGroupId"></select></label></div>
+      <div class="form-note stock-note">Stock Summary uses the Average Cost method. Opening quantity and value form the starting cost pool; use Stock Journal for quantity and value adjustments.</div>
+      <div class="form-note">Rates are maintained by you per item and can be changed when current rules require it.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="item-dialog">Cancel</button><button class="button button-primary" id="item-save">Add item</button></div>
+    </form>
+  </dialog>
+  <dialog id="stock-journal-dialog" class="modal modal-wide">
+    <form id="stock-journal-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">INVENTORY VOUCHER</div><h2 id="stock-journal-title">Stock Journal</h2><p>Adjust goods quantities and stock value without posting ledger entries.</p></div><button type="button" class="icon-button" data-close="stock-journal-dialog" aria-label="Close">×</button></div>
+      <div class="form-row"><label class="field">Date<input name="date" type="date" required></label><label class="field wide-field">Narration<input name="narration" maxlength="500" placeholder="Reason for the stock adjustment"></label></div>
+      <div id="stock-journal-lines" class="stock-journal-lines"></div>
+      <button type="button" class="button button-quiet" id="add-stock-journal-line">＋ Add item line</button>
+      <div class="form-note">Increase adds quantity and value. Decrease removes quantity and its entered value from the average cost pool.</div>
+      <div id="stock-journal-history" class="voucher-history" hidden></div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="stock-journal-dialog">Close</button><button class="button button-primary" id="stock-journal-save">Save Stock Journal</button></div>
+    </form>
+  </dialog>
+  <dialog id="tax-invoice-dialog" class="modal modal-wide">
+    <form id="tax-invoice-form" class="modal-form">
+      <input name="id" type="hidden">
+      <input name="type" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">INDIA GST</div><h2 id="tax-invoice-title">New tax invoice</h2><p id="tax-invoice-subtitle">Invoice totals are posted to the accounting ledgers.</p></div><button type="button" class="icon-button" data-close="tax-invoice-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Invoice date<input name="date" type="date" required></label>
+        <label class="field">Party<select name="partyId" required></select></label>
+      </div>
+      <div class="form-row">
+        <label class="field">Bill due date<input name="dueDate" type="date" required></label>
+        <label class="field">Place of supply<select name="placeOfSupplyCode" required></select></label>
+      </div>
+      <div class="voucher-lines-head invoice-lines-head"><span>ITEM / HSN-SAC</span><span>QTY</span><span>RATE (₹)</span><span>DISCOUNT (₹)</span><span>TRACKING NO.</span><span>REMOVE</span></div>
+      <div id="tax-invoice-lines" class="tax-invoice-lines"></div>
+      <button type="button" id="add-tax-invoice-line" class="link-button">＋ Add item or service</button>
+      <div id="tax-invoice-totals" class="invoice-totals"></div>
+      <label class="field">Narration <span class="optional">OPTIONAL</span><input name="narration" maxlength="500"></label>
+      <div class="form-note">Use the same tracking number on an invoice and its Delivery or Receipt Note when stock should move with that note. Leave it blank when the invoice itself records the stock movement.</div>
+      <div id="tax-invoice-history" class="voucher-history" hidden></div>
+      <div id="tax-invoice-print" class="tax-invoice-print"></div>
+      <div class="modal-actions"><button type="button" id="print-tax-invoice" class="button button-quiet" hidden>Print</button><button type="button" class="button button-quiet" data-close="tax-invoice-dialog">Close</button><button type="submit" class="button button-primary">Post invoice</button></div>
+    </form>
+  </dialog>
+  <dialog id="sales-order-dialog" class="modal modal-wide">
+    <form id="sales-order-form" class="modal-form">
+      <input name="type" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">ORDER VOUCHER</div><h2 id="sales-order-title">New sales order</h2><p>Orders track quantities and delivery dates. They do not post accounting entries or move stock.</p></div><button type="button" class="icon-button" data-close="sales-order-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Order date<input name="date" type="date" required></label>
+        <label class="field">Customer or supplier<select name="partyId" required></select></label>
+      </div>
+      <div class="form-row">
+        <label class="field"><span id="sales-order-due-label">Delivery due date</span><input name="dueDate" type="date" required></label>
+        <label class="field">Narration <span class="optional">OPTIONAL</span><input name="narration" maxlength="500"></label>
+      </div>
+      <div class="voucher-lines-head order-lines-head"><span>ITEM / SERVICE</span><span>QTY</span><span>RATE (₹)</span><span>REMOVE</span></div>
+      <div id="sales-order-lines" class="sales-order-lines"></div>
+      <button type="button" id="add-sales-order-line" class="link-button">＋ Add item or service</button>
+      <div class="form-note">A posted invoice can fulfill some or all of each order line. Order prices and item tax rates are saved when the order is created.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="sales-order-dialog">Close</button><button class="button button-primary" id="sales-order-save">Save order</button></div>
+    </form>
+  </dialog>
+  <dialog id="fulfillment-dialog" class="modal modal-wide">
+    <form id="fulfillment-form" class="modal-form">
+      <input name="kind" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">INVENTORY VOUCHER</div><h2 id="fulfillment-title">New Delivery Note</h2><p id="fulfillment-subtitle">Record goods movement with a tracking reference. This document does not post to ledgers.</p></div><button type="button" class="icon-button" data-close="fulfillment-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Date<input name="date" type="date" required></label>
+        <label class="field">Customer or supplier<select name="partyId" required></select></label>
+      </div>
+      <div class="form-row">
+        <label class="field">Order number <span class="optional">OPTIONAL</span><select name="orderId"></select></label>
+        <label class="field">Tracking number<input name="trackingNumber" maxlength="100" placeholder="e.g. Dispatch 1082"></label>
+      </div>
+      <label class="field">Narration <span class="optional">OPTIONAL</span><input name="narration" maxlength="500"></label>
+      <div class="voucher-lines-head fulfillment-lines-head"><span>GOODS ITEM</span><span>QTY</span><span>RATE (₹)</span><span>REMOVE</span></div>
+      <div id="fulfillment-lines" class="fulfillment-lines"></div>
+      <button type="button" id="add-fulfillment-line" class="link-button">＋ Add goods item</button>
+      <div class="form-note">When linked to an order, available quantities and rates are filled from its remaining delivery or receipt balance. Use the same tracking number on its invoice to avoid counting stock twice.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="fulfillment-dialog">Close</button><button class="button button-primary" id="fulfillment-save">Save document</button></div>
+    </form>
+  </dialog>
+  <dialog id="settlement-dialog" class="modal">
+    <form id="settlement-form" class="modal-form">
+      <input name="billVoucherId" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">BILL-WISE SETTLEMENT</div><h2 id="settlement-title">Record settlement</h2><p id="settlement-bill-info"></p></div><button type="button" class="icon-button" data-close="settlement-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Receipt / payment date<input name="date" type="date" required></label>
+        <label class="field">Cash or bank ledger<select name="cashLedgerId" required></select></label>
+      </div>
+      <label class="field">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+      <div class="form-note">The receipt or payment is posted to the party ledger and linked to this invoice. Partial settlements are supported.</div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="settlement-dialog">Cancel</button><button class="button button-primary" id="settlement-save">Record settlement</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cost-centre-dialog" class="modal">
+    <form id="cost-centre-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">COST ACCOUNTING</div><h2 id="cost-centre-title">Add cost centre</h2><p>Track departmental or project expenses and revenues.</p></div><button type="button" class="icon-button" data-close="cost-centre-dialog" aria-label="Close">×</button></div>
+      <label class="field">Cost centre name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Marketing, Branch North"></label>
+      <label class="field">Parent cost centre <span class="optional">OPTIONAL</span><select name="parentId"></select></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="cost-centre-dialog">Cancel</button><button class="button button-primary" id="cost-centre-save">Save cost centre</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="budget-dialog" class="modal">
+    <form id="budget-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">BUDGETS &amp; CONTROLS</div><h2>Create budget</h2><p>Set a target amount for a ledger over a specific period.</p></div><button type="button" class="icon-button" data-close="budget-dialog" aria-label="Close">×</button></div>
+      <label class="field">Budget name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Q1 Marketing Budget"></label>
+      <div class="form-row">
+        <label class="field">Ledger<select name="ledgerId" required></select></label>
+        <label class="field">Cost centre <span class="optional">OPTIONAL</span><select name="costCentreId"></select></label>
+      </div>
+      <div class="form-row">
+        <label class="field">Period from<input name="periodFrom" type="date" required></label>
+        <label class="field">Period to<input name="periodTo" type="date" required></label>
+      </div>
+      <label class="field">Budget amount (₹)<input name="amount" type="number" min="0" step="0.01" inputmode="decimal" required placeholder="0.00"></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="budget-dialog">Cancel</button><button class="button button-primary">Save budget</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="currency-dialog" class="modal">
+    <form id="currency-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">MULTI-CURRENCY FOUNDATION</div><h2>Add currency</h2><p>Define foreign currencies and exchange rates relative to base currency.</p></div><button type="button" class="icon-button" data-close="currency-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">ISO code (3 letters)<input name="code" required minlength="3" maxlength="3" autocapitalize="characters" placeholder="USD"></label>
+        <label class="field">Symbol<input name="symbol" required maxlength="6" placeholder="$"></label>
+      </div>
+      <label class="field">Currency name<input name="name" required minlength="2" maxlength="60" placeholder="US Dollar"></label>
+      <div class="form-row">
+        <label class="field">Decimal places<input name="decimalPlaces" type="number" min="0" max="4" value="2" required></label>
+        <label class="field">Rate to 1 unit (in base)<input name="exchangeRate" type="number" min="0.01" step="0.01" value="1.00" required></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="currency-dialog">Cancel</button><button class="button button-primary">Save currency</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="stock-group-dialog" class="modal">
+    <form id="stock-group-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">INVENTORY MASTERS</div><h2 id="stock-group-title">Add stock group</h2><p>Categorize items into hierarchical stock groups.</p></div><button type="button" class="icon-button" data-close="stock-group-dialog" aria-label="Close">×</button></div>
+      <label class="field">Stock group name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Electronics, Raw Materials"></label>
+      <label class="field">Parent group <span class="optional">OPTIONAL</span><select name="parentId"></select></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="stock-group-dialog">Cancel</button><button class="button button-primary" id="stock-group-save">Save stock group</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="recurring-dialog" class="modal modal-wide">
+    <form id="recurring-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">AUTOMATION</div><h2>New recurring template</h2><p>Create a reusable voucher template that can be posted on schedule.</p></div><button type="button" class="icon-button" data-close="recurring-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Template name<input name="name" required minlength="2" maxlength="80" placeholder="e.g. Monthly Office Rent"></label>
+        <label class="field">Voucher type<select name="voucherType"><option>Journal</option><option>Payment</option><option>Receipt</option><option>Contra</option></select></label>
+      </div>
+      <div class="form-row">
+        <label class="field">Frequency<select name="frequency"><option>Monthly</option><option>Weekly</option><option>Quarterly</option><option>Yearly</option><option>Daily</option></select></label>
+        <label class="field">Next due date<input name="nextDueDate" type="date" required></label>
+      </div>
+      <label class="field">Narration <span class="optional">OPTIONAL</span><input name="narration" maxlength="500" placeholder="Default narration for generated vouchers"></label>
+      <div class="voucher-lines-head"><span>LEDGER</span><span>COST CENTRE</span><span>DEBIT (₹)</span><span>CREDIT (₹)</span><span></span></div>
+      <div id="recurring-lines" class="voucher-lines"></div>
+      <button type="button" id="add-recurring-line" class="link-button">＋ Add another line</button>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="recurring-dialog">Cancel</button><button class="button button-primary">Save template</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="numbering-dialog" class="modal">
+    <form id="numbering-form" class="modal-form">
+      <input name="voucherType" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">VOUCHER SERIES</div><h2 id="numbering-title">Configure voucher numbering</h2><p>Set prefix and next sequence number for this voucher type.</p></div><button type="button" class="icon-button" data-close="numbering-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Prefix<input name="prefix" required maxlength="10" autocapitalize="characters" placeholder="JRN"></label>
+        <label class="field">Next number<input name="nextNumber" type="number" min="1" step="1" required></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="numbering-dialog">Cancel</button><button class="button button-primary">Save numbering</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="date-dialog" class="modal">
+    <form id="date-dialog-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">F2: CHANGE DATE</div><h2>Current Date</h2><p>Set the active working date for new vouchers and reports.</p></div><button type="button" class="icon-button" data-close="date-dialog" aria-label="Close">×</button></div>
+      <label class="field">Current Date<input name="date" type="date" required></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="date-dialog">Cancel</button><button class="button button-primary">Accept</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="period-dialog" class="modal">
+    <form id="period-dialog-form" class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">ALT+F2: CHANGE PERIOD</div><h2>Change Period</h2><p>Filter books and reports to a specific accounting period.</p></div><button type="button" class="icon-button" data-close="period-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">From<input name="from" type="date" required></label>
+        <label class="field">To<input name="to" type="date" required></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="period-dialog">Cancel</button><button class="button button-primary">Accept</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="currency-rate-dialog" class="modal">
+    <form id="currency-rate-form" class="modal-form">
+      <input name="id" type="hidden">
+      <div class="modal-head"><div><div class="eyebrow">EXCHANGE RATE</div><h2 id="currency-rate-title">Update exchange rate</h2><p>Set conversion rate relative to the base currency.</p></div><button type="button" class="icon-button" data-close="currency-rate-dialog" aria-label="Close">×</button></div>
+      <label class="field">Rate to 1 unit (in base currency)<input name="rate" type="number" min="0.0001" step="0.0001" required></label>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="currency-rate-dialog">Cancel</button><button class="button button-primary">Save rate</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="company-menu-dialog" class="modal">
+    <div class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">K: COMPANY (F3)</div><h2>Company Menu</h2><p>Create, switch, or configure company workspaces.</p></div><button type="button" class="icon-button" data-close="company-menu-dialog" aria-label="Close">×</button></div>
+      <label class="field">Select active company<select id="company-menu-select"></select></label>
+      <div class="modal-actions" style="justify-content:space-between">
+        <button type="button" class="button button-quiet" id="company-menu-gst">GST &amp; Features (F11)</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="button button-quiet" id="company-menu-create">＋ Create Company (Alt+F3)</button>
+          <button type="button" class="button button-primary" id="company-menu-switch">Switch Company</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog" class="modal modal-wide">
+    <div class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">F1: HELP</div><h2>LedgerDesk Prime — Keyboard Shortcuts</h2><p>TallyPrime-compatible navigation and voucher entry keys.</p></div><button type="button" class="icon-button" data-close="help-dialog" aria-label="Close">×</button></div>
+      <table>
+        <thead><tr><th>SHORTCUT</th><th>ACTION</th><th>SHORTCUT</th><th>ACTION</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Alt+G</kbd></td><td>Go To (Universal Search)</td><td><kbd>F2</kbd></td><td>Change Current Date</td></tr>
+          <tr><td><kbd>Alt+F2</kbd></td><td>Change Period (Day Book)</td><td><kbd>F3</kbd> / <kbd>Alt+F3</kbd></td><td>Company Menu / Create Company</td></tr>
+          <tr><td><kbd>F4</kbd></td><td>Contra Voucher</td><td><kbd>F5</kbd></td><td>Payment Voucher</td></tr>
+          <tr><td><kbd>F6</kbd></td><td>Receipt Voucher</td><td><kbd>F7</kbd></td><td>Journal Voucher</td></tr>
+          <tr><td><kbd>F8</kbd></td><td>Sales Tax Invoice</td><td><kbd>F9</kbd></td><td>Purchase Tax Invoice</td></tr>
+          <tr><td><kbd>F10</kbd></td><td>Other Vouchers</td><td><kbd>Alt+F7</kbd></td><td>Stock Journal</td></tr>
+          <tr><td><kbd>Alt+F4</kbd></td><td>Cost Centres</td><td><kbd>Alt+F5</kbd></td><td>Budgets &amp; Variance</td></tr>
+          <tr><td><kbd>F11</kbd></td><td>Company Features</td><td><kbd>F12</kbd></td><td>Configure Voucher Numbering</td></tr>
+          <tr><td><kbd>Ctrl+A</kbd></td><td>Accept / Post Screen</td><td><kbd>Ctrl+F</kbd></td><td>Voucher Search</td></tr>
+          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> / <kbd>Enter</kbd></td><td>Navigate Menus &amp; Advance Fields</td><td><kbd>Esc</kbd></td><td>Back to Gateway</td></tr>
+        </tbody>
+      </table>
+      <div class="modal-actions"><button type="button" class="button button-primary" data-close="help-dialog">Close (Esc)</button></div>
+    </div>
+  </dialog>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

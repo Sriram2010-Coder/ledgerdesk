@@ -1,0 +1,192 @@
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash, randomUUID } = require('node:crypto');
+const { LedgerDatabase } = require('./database');
+const { parseCsv } = require('./csv');
+
+let database;
+let mainWindow;
+const selectedBankStatements = new Map();
+
+function handle(channel, operation) {
+  ipcMain.handle(channel, async (_event, payload) => {
+    try {
+      return await operation(payload);
+    } catch (error) {
+      return { __ledgerDeskError: error instanceof Error ? error.message : 'The request failed.' };
+    }
+  });
+}
+
+function activeCompanyId() {
+  const state = database.getWorkspaceState();
+  if (!state.activeCompany) {
+    throw new Error('Create or select a company first.');
+  }
+  return state.activeCompany.id;
+}
+
+function registerHandlers() {
+  handle('workspace:load', () => database.getWorkspaceState());
+  handle('company:create', (input) => database.createCompany(input));
+  handle('company:set-active', (companyId) => database.setActiveCompany(companyId));
+  handle('company:update-gst', (input) => database.updateCompanyGST(activeCompanyId(), input));
+  handle('ledger:create', (input) => database.createLedger(activeCompanyId(), input));
+  handle('ledger:update', (input) => database.updateLedger(activeCompanyId(), input.id, input));
+  handle('party:create', (input) => database.createParty(activeCompanyId(), input));
+  handle('party:update', (input) => database.updateParty(activeCompanyId(), input.id, input));
+  handle('item:create', (input) => database.createItem(activeCompanyId(), input));
+  handle('item:update', (input) => database.updateItem(activeCompanyId(), input.id, input));
+  handle('stock-journal:create', (input) => database.createStockJournal(activeCompanyId(), input));
+  handle('stock-journal:update', (input) => database.updateStockJournal(activeCompanyId(), input.id, input));
+  handle('voucher:create', (input) => database.createVoucher(activeCompanyId(), input));
+  handle('tax-invoice:create', (input) => database.createTaxInvoice(activeCompanyId(), input));
+  handle('sales-order:create', (input) => database.createSalesOrder(activeCompanyId(), input));
+  handle('sales-order:cancel', (orderId) => database.cancelSalesOrder(activeCompanyId(), orderId));
+  handle('fulfillment-document:create', (input) => database.createFulfillmentDocument(activeCompanyId(), input));
+  handle('fulfillment-document:cancel', (documentId) => database.cancelFulfillmentDocument(activeCompanyId(), documentId));
+  handle('voucher:get', (voucherId) => database.getVoucher(activeCompanyId(), voucherId));
+  handle('voucher:update', (input) => database.updateVoucher(activeCompanyId(), input.id, input));
+  handle('tax-invoice:update', (input) => database.updateTaxInvoice(activeCompanyId(), input.id, input));
+  handle('bill:settle', (input) => database.createBillSettlement(activeCompanyId(), input));
+  handle('voucher:cancel', (voucherId) => database.cancelVoucher(activeCompanyId(), voucherId));
+  handle('books:day-book', (range) => database.getDayBook(activeCompanyId(), range));
+  handle('books:ledger', (input) => database.getLedgerStatement(activeCompanyId(), input));
+  handle('books:cash-bank', (input) => database.getCashBankBook(activeCompanyId(), input));
+  handle('reports:cash-flow', (input) => database.getCashFlowReport(activeCompanyId(), input));
+  handle('reports:gst-summary', () => database.getGstSummary(activeCompanyId()));
+  handle('bank-reconciliation:get', (input) => database.getBankReconciliation(activeCompanyId(), input));
+  handle('bank-reconciliation:match', (input) => database.reconcileBankTransaction(activeCompanyId(), input));
+  handle('bank-reconciliation:unlink', (statementLineId) => database.unlinkBankTransaction(activeCompanyId(), statementLineId));
+
+  handle('bank-statement:choose-file', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select bank statement CSV',
+      properties: ['openFile'],
+      filters: [{ name: 'CSV file', extensions: ['csv'] }]
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    const filePath = result.filePaths[0];
+    const bytes = fs.readFileSync(filePath);
+    if (bytes.length > 20 * 1024 * 1024) throw new Error('Choose a CSV file smaller than 20 MB.');
+    let text;
+    if (bytes.length > 1 && bytes[0] === 0xff && bytes[1] === 0xfe) text = bytes.subarray(2).toString('utf16le');
+    else text = bytes.toString('utf8');
+    const records = parseCsv(text);
+    if (records.length < 2 || records[0].length < 2) throw new Error('The CSV needs a header row and at least one data row.');
+    if (records.length > 50001) throw new Error('Import up to 50,000 bank transactions at a time.');
+    const token = randomUUID();
+    selectedBankStatements.clear();
+    selectedBankStatements.set(token, {
+      fileName: path.basename(filePath),
+      fileHash: createHash('sha256').update(bytes).digest('hex'),
+      headers: records[0].map((value, index) => String(value || '').trim() || 'Column ' + (index + 1)),
+      rows: records.slice(1)
+    });
+    return {
+      token,
+      fileName: path.basename(filePath),
+      headers: records[0].map((value, index) => String(value || '').trim() || 'Column ' + (index + 1)),
+      rowCount: records.length - 1,
+      preview: records.slice(1, 7)
+    };
+  });
+
+  handle('bank-statement:import', (input) => {
+    const token = String(input?.token || '');
+    const selected = selectedBankStatements.get(token);
+    if (!selected) throw new Error('Choose the bank statement CSV again before importing.');
+    const result = database.importBankStatement(activeCompanyId(), {
+      ...input,
+      fileName: selected.fileName,
+      fileHash: selected.fileHash,
+      rows: selected.rows
+    });
+    selectedBankStatements.delete(token);
+    return result;
+  });
+
+  handle('backup:save', async () => {
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save LedgerDesk backup',
+      defaultPath: 'LedgerDesk-Backup.sqlite',
+      filters: [{ name: 'SQLite database', extensions: ['sqlite', 'db'] }]
+    });
+    if (result.canceled || !result.filePath) return null;
+    database.backupTo(result.filePath);
+    return result.filePath;
+  });
+
+  handle('vouchers:export', async () => {
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export vouchers',
+      defaultPath: 'vouchers.csv',
+      filters: [{ name: 'CSV file', extensions: ['csv'] }]
+    });
+    if (result.canceled || !result.filePath) return null;
+    database.exportVouchersCsv(activeCompanyId(), result.filePath);
+    return result.filePath;
+  });
+
+  handle('voucher-numbering:update', (input) => database.updateVoucherNumbering(activeCompanyId(), input));
+  handle('cost-centre:create', (input) => database.createCostCentre(activeCompanyId(), input));
+  handle('cost-centre:update', (input) => database.updateCostCentre(activeCompanyId(), input.id, input));
+  handle('reports:cost-centre', (input) => database.getCostCentreReport(activeCompanyId(), input));
+  handle('budget:create', (input) => database.createBudget(activeCompanyId(), input));
+  handle('reports:budget', () => database.getBudgetReport(activeCompanyId()));
+  handle('reports:comparative-trial', (input) => database.getComparativeTrialBalance(activeCompanyId(), input));
+  handle('reports:comparative-pl', (input) => database.getComparativeProfitAndLoss(activeCompanyId(), input));
+  handle('currency:create', (input) => database.createCurrency(activeCompanyId(), input));
+  handle('currency:update-rate', (input) => database.updateCurrencyRate(activeCompanyId(), input.id, input.rate));
+  handle('stock-group:create', (input) => database.createStockGroup(activeCompanyId(), input));
+  handle('stock-group:update', (input) => database.updateStockGroup(activeCompanyId(), input.id, input));
+  handle('recurring:create', (input) => database.createRecurringTemplate(activeCompanyId(), input));
+  handle('recurring:toggle', (templateId) => database.toggleRecurringTemplate(activeCompanyId(), templateId));
+  handle('recurring:process', (input) => database.processRecurringVouchers(activeCompanyId(), input?.asAtDate));
+  handle('vouchers:search', (input) => database.searchVouchers(activeCompanyId(), input));
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1380,
+    height: 900,
+    minWidth: 1050,
+    minHeight: 720,
+    show: false,
+    backgroundColor: '#f4f6f8',
+    title: 'LedgerDesk',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.whenReady().then(async () => {
+  const databasePath = path.join(app.getPath('userData'), 'ledgerdesk.sqlite');
+  fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+  database = await LedgerDatabase.open(databasePath);
+  registerHandlers();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  if (database) database.close();
+});
