@@ -847,6 +847,41 @@ fun SyncScreen(
             OutlinedButton(onClick = onImportSqlite, modifier = Modifier.weight(1f)) { Text("Import .sqlite") }
             OutlinedButton(onClick = onExportSqlite, modifier = Modifier.weight(1f)) { Text("Export .sqlite") }
         }
+
+        HorizontalDivider(color = TallyColors.Line)
+        Text("Step-by-Step Sync Guide (Wi-Fi)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        SyncStepCard(1, "Start LedgerDesk Desktop", "Open LedgerDesk on your Mac or Windows PC. Look at the bottom-right status bar for SYNC: <ip>:4789.")
+        SyncStepCard(2, "Same Wi-Fi Network", "Ensure this Android phone and your Desktop computer are on the exact same Wi-Fi router.")
+        SyncStepCard(3, "Allow Firewall Access", "If macOS or Windows Firewall asks to allow incoming connections for LedgerDesk, click Allow.")
+        SyncStepCard(4, "Auto-Detect & Test Connection", "Tap Auto-Detect IP above (or enter IP:4789) and tap Test Connection.")
+        SyncStepCard(5, "Pull Desktop Data to Android", "Tap Pull Full Database from Desktop to copy your companies, ledgers, and vouchers.")
+        SyncStepCard(6, "Push Mobile Vouchers to Desktop", "In Vouchers (V), check 'Also push to LedgerDesk Desktop over Wi-Fi' before tapping Accept.")
+    }
+}
+
+@Composable
+fun SyncStepCard(step: Int, title: String, description: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, TallyColors.Line)
+            .background(Color(0xFFFAFCFF))
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .background(TallyColors.Navy, RoundedCornerShape(2.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("$step", color = TallyColors.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 12.sp)
+            Text(description, color = TallyColors.Muted, fontSize = 11.sp)
+        }
     }
 }
 
