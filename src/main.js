@@ -11,6 +11,7 @@ let database;
 let mainWindow;
 let syncServer;
 const SYNC_PORT = 4789;
+const connectedDevices = new Map();
 const selectedBankStatements = new Map();
 
 function handle(channel, operation) {
@@ -125,7 +126,10 @@ function registerHandlers() {
   handle('sync:info', () => ({
     port: SYNC_PORT,
     listening: Boolean(syncServer && syncServer.listening),
-    addresses: localLanAddresses()
+    addresses: localLanAddresses(),
+    hostname: os.hostname(),
+    connectedCount: connectedDevices.size,
+    connectedDevices: Array.from(connectedDevices.values())
   }));
 
   handle('vouchers:export', async () => {
@@ -201,27 +205,58 @@ function localLanAddresses() {
   return [...new Set([...preferred, ...other])];
 }
 
+function recordConnectedDevice(req) {
+  const rawIp = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  if (!rawIp) return;
+  const deviceId = String(req.headers['x-device-id'] || rawIp).slice(0, 80);
+  const deviceName = String(req.headers['x-device-name'] || 'Mobile / Client').slice(0, 80);
+  const via = String(req.headers['x-connection-type'] || (rawIp === '127.0.0.1' ? 'USB Cable' : 'Wi-Fi / LAN')).slice(0, 40);
+  const prev = connectedDevices.get(deviceId);
+  connectedDevices.set(deviceId, {
+    id: deviceId,
+    name: deviceName,
+    ip: rawIp,
+    via,
+    lastSeen: new Date().toISOString(),
+    syncCount: (prev?.syncCount || 0) + 1
+  });
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('sync:devices-updated', {
+      port: SYNC_PORT,
+      listening: Boolean(syncServer && syncServer.listening),
+      addresses: localLanAddresses(),
+      hostname: os.hostname(),
+      connectedCount: connectedDevices.size,
+      connectedDevices: Array.from(connectedDevices.values())
+    });
+  }
+}
+
 function startSyncServer() {
   syncServer = http.createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Device-Id, X-Device-Name, X-Connection-Type');
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
       return res.end();
     }
+    recordConnectedDevice(req);
     if (req.method === 'GET' && req.url === '/api/sync/status') {
       const state = database.getWorkspaceState();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({
         app: 'LedgerDesk',
         version: '1.3.0',
+        hostname: os.hostname(),
         activeCompany: state.activeCompany?.name || null,
         companyId: state.activeCompany?.id || null,
         vouchers: state.totals?.vouchers || 0,
         ledgers: state.ledgers?.length || 0,
         addresses: localLanAddresses(),
-        port: SYNC_PORT
+        port: SYNC_PORT,
+        connectedCount: connectedDevices.size,
+        connectedDevices: Array.from(connectedDevices.values())
       }));
     }
     if (req.method === 'GET' && req.url === '/api/sync/database') {

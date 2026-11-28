@@ -777,6 +777,7 @@ fun SyncScreen(
     val phoneIps = remember { SyncClient.getDeviceLanIps() }
     val usbActive = remember { SyncClient.isUsbTetheringActive() }
     var statusText by remember { mutableStateOf("Scanning USB / Wi-Fi for LedgerDesk Desktop…") }
+    var desktopStatus by remember { mutableStateOf<DesktopSyncStatus?>(null) }
     var scanning by remember { mutableStateOf(false) }
 
     fun autoDetect() {
@@ -788,8 +789,9 @@ fun SyncScreen(
             scanning = false
             if (found != null) {
                 onHostChange(found.hostAndPort)
+                desktopStatus = found.status
                 val via = if (found.hostAndPort.startsWith("127.0.0.1")) "USB Cable" else if (usbActive) "USB Tethering / LAN" else "Wi-Fi"
-                statusText = "Connected via $via at ${found.hostAndPort} · Company: ${found.status.activeCompany ?: "None"} (${found.status.vouchers} vouchers)"
+                statusText = "Connected via $via to ${found.status.hostname} (${found.hostAndPort}) · ${found.status.activeCompany ?: "No company"}"
             } else {
                 statusText = "No Desktop found automatically. Enter IP:4789 shown in Desktop status bar."
             }
@@ -829,7 +831,8 @@ fun SyncScreen(
                     scope.launch {
                         runCatching {
                             val st = SyncClient.checkStatus(host)
-                            statusText = "Connected! Active company: ${st.activeCompany ?: "None"} (${st.vouchers} vouchers)"
+                            desktopStatus = st
+                            statusText = "Connected to ${st.hostname}! Company: ${st.activeCompany ?: "None"} (${st.vouchers} vouchers)"
                         }.onFailure { statusText = "Error: ${it.message}" }
                     }
                 },
@@ -842,6 +845,32 @@ fun SyncScreen(
             modifier = Modifier.fillMaxWidth()
         ) { Text("Pull Full Database from Desktop") }
         Text(statusText, fontSize = 12.sp, color = TallyColors.NavyDark)
+
+        val st = desktopStatus
+        if (st != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, TallyColors.Line)
+                    .background(TallyColors.IceSoft)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    "Connected Devices (${st.connectedCount}) · Desktop: ${st.hostname}",
+                    fontWeight = FontWeight.Bold,
+                    color = TallyColors.NavyDark,
+                    fontSize = 12.sp
+                )
+                st.connectedDevices.forEach { dev ->
+                    Text(
+                        "• ${dev.name} (${dev.ip}) via ${dev.via}",
+                        fontSize = 11.sp,
+                        color = TallyColors.Ink
+                    )
+                }
+            }
+        }
 
         HorizontalDivider(color = TallyColors.Line)
         Text("Portable .sqlite File Interlink", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)

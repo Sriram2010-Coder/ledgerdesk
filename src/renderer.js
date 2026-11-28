@@ -861,20 +861,30 @@ function syncCenterPage() {
   const info = state.syncInfo;
   const primaryIp = info?.addresses?.[0] ? `${info.addresses[0]}:${info.port || 4789}` : 'Start Desktop app on Wi-Fi';
   const allIps = (info?.addresses || []).map((ip) => `${ip}:${info?.port || 4789}`).join('  ·  ') || '—';
-  return heading('MOBILE INTERLINK (Z: SYNC)', 'Mobile Sync & Step-by-Step Guide', 'Connect LedgerDesk Mobile (Android) with this Desktop workspace over local Wi-Fi or .sqlite backup.') +
+  const devices = info?.connectedDevices || [];
+  const devicesRows = devices.length
+    ? devices.map((d) => '<tr><td><strong>' + escapeHtml(d.name) + '</strong></td><td>' + escapeHtml(d.ip) + '</td><td><span class="type-pill">' + escapeHtml(d.via) + '</span></td><td>' + escapeHtml(new Date(d.lastSeen).toLocaleTimeString()) + '</td></tr>').join('')
+    : '<tr><td colspan="4" class="empty-row">No mobile devices connected yet. Open Sync on Android to connect.</td></tr>';
+  return heading('MOBILE INTERLINK (Z: SYNC)', 'Mobile Sync & Step-by-Step Guide', 'Connect LedgerDesk Mobile (Android) with this Desktop workspace over USB Tethering, Wi-Fi, or .sqlite backup.') +
     '<div class="sync-grid">' +
-      '<section class="panel"><div class="panel-heading"><div><h2>Desktop Sync Server</h2><p>' + (info?.listening ? 'Active and listening on port ' + info.port : 'Checking server status…') + '</p></div></div>' +
-        '<div style="padding:12px">' +
-          '<div class="eyebrow">ENTER THIS ON ANDROID</div>' +
-          '<div class="sync-ip-box"><span>' + escapeHtml(primaryIp) + '</span><button type="button" class="row-action" data-action="copy-sync-ip" data-ip="' + escapeHtml(primaryIp) + '">Copy IP</button></div>' +
-          '<p class="module-note">All detected LAN IPs: <strong>' + escapeHtml(allIps) + '</strong></p>' +
-          '<p class="module-note">Active company: <strong>' + escapeHtml(company?.name || 'None selected') + '</strong> (' + (state.workspace?.totals?.vouchers || 0) + ' vouchers)</p>' +
-          '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" class="button button-primary" data-action="backup">Save .sqlite Backup (Y)</button>' +
+      '<div style="display:grid;gap:12px;align-content:start">' +
+        '<section class="panel"><div class="panel-heading"><div><h2>Desktop Sync Server (' + escapeHtml(info?.hostname || 'This PC') + ')</h2><p>' + (info?.listening ? 'Active and listening on port ' + info.port : 'Checking server status…') + '</p></div></div>' +
+          '<div style="padding:12px">' +
+            '<div class="eyebrow">ENTER THIS ON ANDROID</div>' +
+            '<div class="sync-ip-box"><span>' + escapeHtml(primaryIp) + '</span><button type="button" class="row-action" data-action="copy-sync-ip" data-ip="' + escapeHtml(primaryIp) + '">Copy IP</button></div>' +
+            '<p class="module-note">All detected IPs: <strong>' + escapeHtml(allIps) + '</strong></p>' +
+            '<p class="module-note">Active company: <strong>' + escapeHtml(company?.name || 'None selected') + '</strong> (' + (state.workspace?.totals?.vouchers || 0) + ' vouchers)</p>' +
+            '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+              '<button type="button" class="button button-primary" data-action="backup">Save .sqlite Backup (Y)</button>' +
+              '<button type="button" class="button button-quiet" data-action="refresh-sync-info">Refresh Devices</button>' +
+            '</div>' +
           '</div>' +
-        '</div>' +
-      '</section>' +
-      '<section class="panel"><div class="panel-heading"><div><h2>Step-by-Step Sync Instructions (Wi-Fi)</h2><p>Follow these 6 steps to link Android with Desktop</p></div></div>' +
+        '</section>' +
+        '<section class="panel table-panel"><div class="panel-heading"><div><h2>Connected Devices (' + devices.length + ')</h2><p>Phones &amp; clients linked to this Desktop</p></div></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>DEVICE</th><th>IP</th><th>VIA</th><th>LAST SEEN</th></tr></thead><tbody>' + devicesRows + '</tbody></table></div>' +
+        '</section>' +
+      '</div>' +
+      '<section class="panel"><div class="panel-heading"><div><h2>Step-by-Step Sync Instructions (USB / Wi-Fi)</h2><p>Follow these 6 steps to link Android with Desktop</p></div></div>' +
         '<div class="sync-steps">' +
           '<div class="sync-step"><div class="sync-step-num">1</div><div><strong>Connect Both Devices to the Same Wi-Fi</strong><p>Make sure your Android phone and this computer are on the exact same Wi-Fi router (not mobile data or an isolated guest Wi-Fi).</p></div></div>' +
           '<div class="sync-step"><div class="sync-step-num">2</div><div><strong>Allow Firewall Access (If Prompted)</strong><p>On macOS/Windows, click <em>Allow</em> if the firewall asks about incoming connections for LedgerDesk / Electron on port 4789.</p></div></div>' +
@@ -2351,6 +2361,14 @@ function bindEvents() {
     if (action === 'go-to') return openGoTo();
     if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
+    if (action === 'refresh-sync-info') {
+      try {
+        state.syncInfo = await window.ledgerDesk.getSyncInfo();
+        render();
+        notify('Sync device list refreshed.');
+      } catch (error) { notify(error.message); }
+      return;
+    }
     if (action === 'copy-sync-ip') {
       const ip = actionButton.dataset.ip || '';
       navigator.clipboard?.writeText(ip).then(() => notify('Copied ' + ip + ' to clipboard.')).catch(() => notify('IP: ' + ip));
@@ -3276,6 +3294,12 @@ async function start() {
       state.workspace = workspace;
       render();
       notify('Synced new voucher from mobile app.');
+    }
+  });
+  window.ledgerDesk.onSyncDevicesUpdated?.((info) => {
+    if (info) {
+      state.syncInfo = info;
+      if (state.view === 'syncCenter' || state.view === 'overview') render();
     }
   });
   try {

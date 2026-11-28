@@ -1,5 +1,6 @@
 package com.ledgerdesk.mobile.data
 
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12,11 +13,21 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.URL
 
+data class ConnectedDeviceInfo(
+    val id: String,
+    val name: String,
+    val ip: String,
+    val via: String
+)
+
 data class DesktopSyncStatus(
+    val hostname: String,
     val activeCompany: String?,
     val companyId: String?,
     val vouchers: Int,
-    val ledgers: Int
+    val ledgers: Int,
+    val connectedCount: Int,
+    val connectedDevices: List<ConnectedDeviceInfo>
 )
 
 data class DiscoveredDesktop(
@@ -25,6 +36,45 @@ data class DiscoveredDesktop(
 )
 
 object SyncClient {
+    private fun deviceId(): String = "${Build.MODEL}-${Build.DEVICE}"
+    private fun deviceName(): String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+
+    private fun attachDeviceHeaders(conn: HttpURLConnection, hostAndPort: String) {
+        val via = when {
+            hostAndPort.startsWith("127.0.0.1") -> "USB Cable"
+            isUsbTetheringActive() -> "USB Tethering"
+            else -> "Wi-Fi"
+        }
+        conn.setRequestProperty("X-Device-Id", deviceId())
+        conn.setRequestProperty("X-Device-Name", deviceName())
+        conn.setRequestProperty("X-Connection-Type", via)
+    }
+
+    private fun parseStatus(json: JSONObject): DesktopSyncStatus {
+        val arr = json.optJSONArray("connectedDevices") ?: JSONArray()
+        val devices = buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                add(
+                    ConnectedDeviceInfo(
+                        id = obj.optString("id"),
+                        name = obj.optString("name", "Mobile"),
+                        ip = obj.optString("ip", ""),
+                        via = obj.optString("via", "LAN")
+                    )
+                )
+            }
+        }
+        return DesktopSyncStatus(
+            hostname = json.optString("hostname", "Desktop PC"),
+            activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
+            companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
+            vouchers = json.optInt("vouchers", 0),
+            ledgers = json.optInt("ledgers", 0),
+            connectedCount = json.optInt("connectedCount", devices.size),
+            connectedDevices = devices
+        )
+    }
     fun getDeviceLanIps(): List<String> {
         val usbIps = mutableListOf<String>()
         val wifiIps = mutableListOf<String>()
@@ -77,6 +127,7 @@ object SyncClient {
                             val conn = (URL("http://$target/api/sync/status").openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 300
                                 readTimeout = 400
+                                attachDeviceHeaders(this, target)
                             }
                             try {
                                 if (conn.responseCode in 200..299) {
@@ -84,12 +135,7 @@ object SyncClient {
                                     if (json.optString("app") == "LedgerDesk") {
                                         DiscoveredDesktop(
                                             hostAndPort = target,
-                                            status = DesktopSyncStatus(
-                                                activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
-                                                companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
-                                                vouchers = json.optInt("vouchers", 0),
-                                                ledgers = json.optInt("ledgers", 0)
-                                            )
+                                            status = parseStatus(json)
                                         )
                                     } else null
                                 } else null
@@ -108,19 +154,14 @@ object SyncClient {
         val conn = (URL("$base/api/sync/status").openConnection() as HttpURLConnection).apply {
             connectTimeout = 5000
             readTimeout = 5000
+            attachDeviceHeaders(this, hostAndPort)
         }
         try {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader()?.readText().orEmpty()
             if (code !in 200..299) error("Desktop returned HTTP $code: $text")
-            val json = JSONObject(text)
-            DesktopSyncStatus(
-                activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
-                companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
-                vouchers = json.optInt("vouchers", 0),
-                ledgers = json.optInt("ledgers", 0)
-            )
+            parseStatus(JSONObject(text))
         } finally {
             conn.disconnect()
         }

@@ -49,6 +49,11 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
     ipcRenderer.on('workspace:updated', listener);
     return () => ipcRenderer.removeListener('workspace:updated', listener);
   },
+  onSyncDevicesUpdated: (callback) => {
+    const listener = (_event, info) => callback(info);
+    ipcRenderer.on('sync:devices-updated', listener);
+    return () => ipcRenderer.removeListener('sync:devices-updated', listener);
+  },
   exportVouchers: () => invoke('vouchers:export'),
   updateVoucherNumbering: (input) => invoke('voucher-numbering:update', input),
   createCostCentre: (input) => invoke('cost-centre:create', input),
