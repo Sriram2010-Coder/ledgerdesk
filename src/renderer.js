@@ -219,9 +219,10 @@ function gatewayLeftPane(workspace, company, today, periodStart, periodEnd) {
       return '<tr class="gateway-company-row' + (isActive ? ' active-company' : '') + '" data-action="select-company" data-id="' + escapeHtml(c.id) + '"><td>' + escapeHtml(c.name) + '</td><td class="numeric">' + escapeHtml(lastDate) + '</td></tr>';
     }).join('')
     : '<tr><td colspan="2" class="empty-row">No company selected. Press Alt+F3 or click Create Company.</td></tr>';
+  const syncLabel = state.syncInfo?.addresses?.[0] ? ' · Sync IP: ' + state.syncInfo.addresses[0] + ':' + (state.syncInfo.port || 4789) : '';
   const footerInfo = company
-    ? '<span>' + workspace.totals.vouchers + ' posted vouchers · ' + workspace.ledgers.length + ' ledgers · ' + escapeHtml(company.currency || 'INR') + '</span><button class="gateway-link" data-action="backup">Back up data (Y)</button>'
-    : '<span>Educational accounting workspace · Local SQLite</span>';
+    ? '<span>' + workspace.totals.vouchers + ' posted vouchers · ' + workspace.ledgers.length + ' ledgers · ' + escapeHtml(company.currency || 'INR') + escapeHtml(syncLabel) + '</span><button class="gateway-link" data-action="backup">Back up data (Y)</button>'
+    : '<span>Educational accounting workspace · Local SQLite' + escapeHtml(syncLabel) + '</span>';
   return '<section class="gateway-left">' +
     '<div class="gateway-period-bar"><div><small>Current Period</small><strong>' + (company ? escapeHtml(formatDate(periodStart) + ' to ' + formatDate(periodEnd)) : '—') + '</strong></div><div><small>Current Date</small><strong>' + escapeHtml(formatDate(today)) + '</strong></div></div>' +
     '<div class="gateway-companies-head">List of Selected Companies</div>' +

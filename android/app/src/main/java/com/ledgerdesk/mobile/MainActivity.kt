@@ -774,21 +774,53 @@ fun SyncScreen(
     onExportSqlite: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var statusText by remember { mutableStateOf("Not connected yet") }
+    val phoneIps = remember { SyncClient.getDeviceLanIps() }
+    var statusText by remember { mutableStateOf("Scanning local network for LedgerDesk Desktop…") }
+    var scanning by remember { mutableStateOf(false) }
+
+    fun autoDetect() {
+        if (scanning) return
+        scanning = true
+        statusText = "Scanning Wi-Fi subnet for LedgerDesk Desktop…"
+        scope.launch {
+            val found = SyncClient.discoverDesktop()
+            scanning = false
+            if (found != null) {
+                onHostChange(found.hostAndPort)
+                statusText = "Auto-detected Desktop at ${found.hostAndPort} · Company: ${found.status.activeCompany ?: "None"} (${found.status.vouchers} vouchers)"
+            } else {
+                statusText = "No Desktop found automatically. Enter IP:4789 shown in Desktop status bar."
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        autoDetect()
+    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Live Wi-Fi LAN Sync (Desktop Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        Text(
+            "This Mobile IP: ${phoneIps.joinToString(", ").ifBlank { "Not on Wi-Fi" }}",
+            fontSize = 11.sp,
+            color = TallyColors.Muted
+        )
         OutlinedTextField(
             value = host,
             onValueChange = onHostChange,
-            label = { Text("Desktop IP:Port (e.g. 192.168.1.10:4789)") },
+            label = { Text("Desktop IP:Port (Auto-detected or manual)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { autoDetect() },
+                enabled = !scanning,
+                modifier = Modifier.weight(1f)
+            ) { Text(if (scanning) "Scanning…" else "Auto-Detect IP") }
             OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -800,12 +832,12 @@ fun SyncScreen(
                 },
                 modifier = Modifier.weight(1f)
             ) { Text("Test Connection") }
-            Button(
-                onClick = onPullFromDesktop,
-                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
-                modifier = Modifier.weight(1f)
-            ) { Text("Pull from Desktop") }
         }
+        Button(
+            onClick = onPullFromDesktop,
+            colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Pull Full Database from Desktop") }
         Text(statusText, fontSize = 12.sp, color = TallyColors.NavyDark)
 
         HorizontalDivider(color = TallyColors.Line)

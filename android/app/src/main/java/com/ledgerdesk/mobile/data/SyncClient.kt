@@ -1,10 +1,15 @@
 package com.ledgerdesk.mobile.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.net.URL
 
 data class DesktopSyncStatus(
@@ -14,7 +19,72 @@ data class DesktopSyncStatus(
     val ledgers: Int
 )
 
+data class DiscoveredDesktop(
+    val hostAndPort: String,
+    val status: DesktopSyncStatus
+)
+
 object SyncClient {
+    fun getDeviceLanIps(): List<String> {
+        val ips = mutableListOf<String>()
+        runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
+            for (intf in interfaces) {
+                if (!intf.isUp || intf.isLoopback) continue
+                for (addr in intf.inetAddresses) {
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress ?: continue
+                        if (!ip.startsWith("169.254.")) ips.add(ip)
+                    }
+                }
+            }
+        }
+        return ips.distinct()
+    }
+
+    suspend fun discoverDesktop(port: Int = 4789): DiscoveredDesktop? = withContext(Dispatchers.IO) {
+        val candidates = mutableListOf("127.0.0.1:$port")
+        for (ip in getDeviceLanIps()) {
+            val prefix = ip.substringBeforeLast('.')
+            for (host in 1..254) {
+                val candidate = "$prefix.$host:$port"
+                if (candidate != "$ip:$port") candidates.add(candidate)
+            }
+        }
+        coroutineScope {
+            val checks = candidates.chunked(32).flatMap { batch ->
+                batch.map { target ->
+                    async {
+                        runCatching {
+                            val conn = (URL("http://$target/api/sync/status").openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 300
+                                readTimeout = 400
+                            }
+                            try {
+                                if (conn.responseCode in 200..299) {
+                                    val json = JSONObject(conn.inputStream.bufferedReader().readText())
+                                    if (json.optString("app") == "LedgerDesk") {
+                                        DiscoveredDesktop(
+                                            hostAndPort = target,
+                                            status = DesktopSyncStatus(
+                                                activeCompany = json.optString("activeCompany").takeIf { it.isNotBlank() && it != "null" },
+                                                companyId = json.optString("companyId").takeIf { it.isNotBlank() && it != "null" },
+                                                vouchers = json.optInt("vouchers", 0),
+                                                ledgers = json.optInt("ledgers", 0)
+                                            )
+                                        )
+                                    } else null
+                                } else null
+                            } finally {
+                                conn.disconnect()
+                            }
+                        }.getOrNull()
+                    }
+                }.awaitAll()
+            }
+            checks.filterNotNull().firstOrNull()
+        }
+    }
     suspend fun checkStatus(hostAndPort: String): DesktopSyncStatus = withContext(Dispatchers.IO) {
         val base = normalizeBaseUrl(hostAndPort)
         val conn = (URL("$base/api/sync/status").openConnection() as HttpURLConnection).apply {
