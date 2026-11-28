@@ -3106,8 +3106,20 @@ async function saveBillSettlement(event) {
 
 async function start() {
   bindEvents();
+  window.ledgerDesk.onWorkspaceUpdated?.((workspace) => {
+    if (workspace) {
+      state.workspace = workspace;
+      render();
+      notify('Synced new voucher from mobile app.');
+    }
+  });
   try {
     state.workspace = await window.ledgerDesk.loadWorkspace();
+    const syncInfo = await window.ledgerDesk.getSyncInfo?.();
+    if (syncInfo?.listening && syncInfo.addresses?.length) {
+      const statusRight = $('.status-bar > span:last-child');
+      if (statusRight) statusRight.textContent = 'SYNC: ' + syncInfo.addresses[0] + ':' + syncInfo.port + ' · LEDGERDESK 1.3.0';
+    }
     render();
   } catch (error) {
     $('#view').innerHTML = '<section class=\"empty-state\"><div class=\"empty-mark\">!</div><h1>Could not open your workspace</h1><p>' + escapeHtml(error.message) + '</p></section>';

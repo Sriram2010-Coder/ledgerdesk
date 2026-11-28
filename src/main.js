@@ -122,6 +122,12 @@ function registerHandlers() {
     return result.filePath;
   });
 
+  handle('sync:info', () => ({
+    port: SYNC_PORT,
+    listening: Boolean(syncServer && syncServer.listening),
+    addresses: localLanAddresses()
+  }));
+
   handle('vouchers:export', async () => {
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'Export vouchers',
@@ -228,6 +234,9 @@ function startSyncServer() {
           const payload = JSON.parse(body || '{}');
           const companyId = payload.companyId || activeCompanyId();
           const state = database.createVoucher(companyId, payload);
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('workspace:updated', state);
+          }
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: true, vouchers: state.totals?.vouchers || 0 }));
         } catch (error) {

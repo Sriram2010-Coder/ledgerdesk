@@ -43,6 +43,12 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   chooseBankStatement: () => invoke('bank-statement:choose-file'),
   importBankStatement: (input) => invoke('bank-statement:import', input),
   saveBackup: () => invoke('backup:save'),
+  getSyncInfo: () => invoke('sync:info'),
+  onWorkspaceUpdated: (callback) => {
+    const listener = (_event, workspace) => callback(workspace);
+    ipcRenderer.on('workspace:updated', listener);
+    return () => ipcRenderer.removeListener('workspace:updated', listener);
+  },
   exportVouchers: () => invoke('vouchers:export'),
   updateVoucherNumbering: (input) => invoke('voucher-numbering:update', input),
   createCostCentre: (input) => invoke('cost-centre:create', input),

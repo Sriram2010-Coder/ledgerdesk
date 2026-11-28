@@ -198,6 +198,9 @@ class LedgerDatabaseHelper(private val context: Context) :
         close()
         val target = databaseFile()
         target.parentFile?.mkdirs()
+        File(target.path + "-wal").delete()
+        File(target.path + "-shm").delete()
+        File(target.path + "-journal").delete()
         target.writeBytes(bytes)
     }
 
