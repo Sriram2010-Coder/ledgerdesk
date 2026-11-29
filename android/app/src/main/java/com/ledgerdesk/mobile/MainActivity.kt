@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = scheme) {
                 var showSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(1650L)
+                    kotlinx.coroutines.delay(2600L)
                     showSplash = false
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -1778,80 +1778,105 @@ fun PaletteRow(label: String, choices: List<Color>, selected: Color, onPick: (Co
 
 @Composable
 fun LedgerDeskEntranceSplash() {
-    val emblemScale = remember { Animatable(0.3f) }
+    val atomScale = remember { Animatable(0.25f) }
     val textAlpha = remember { Animatable(0f) }
     val textOffsetY = remember { Animatable(24f) }
     val barProgress = remember { Animatable(0f) }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "orbit")
-    val spinA by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "spinA"
+    val infiniteTransition = rememberInfiniteTransition(label = "electronAtom")
+    val orbitAngle by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1900, easing = LinearEasing)),
+        label = "orbitAngle"
     )
-    val spinB by infiniteTransition.animateFloat(
-        initialValue = 360f, targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "spinB"
+    val atomSpin by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
+        label = "atomSpin"
     )
     val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f, targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse"
+        initialValue = 0.85f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
     )
 
     LaunchedEffect(Unit) {
-        launch { emblemScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
+        launch { atomScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
         launch {
-            kotlinx.coroutines.delay(240L)
-            launch { textAlpha.animateTo(1f, tween(520)) }
-            launch { textOffsetY.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
+            kotlinx.coroutines.delay(280L)
+            launch { textAlpha.animateTo(1f, tween(600)) }
+            launch { textOffsetY.animateTo(0f, tween(600, easing = FastOutSlowInEasing)) }
         }
         launch {
-            kotlinx.coroutines.delay(180L)
-            barProgress.animateTo(1f, tween(1350, easing = FastOutSlowInEasing))
+            kotlinx.coroutines.delay(200L)
+            barProgress.animateTo(1f, tween(2200, easing = FastOutSlowInEasing))
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(TallyColors.Navy, TallyColors.NavyDark, Color(0xFF090D16)))),
+            .background(Brush.radialGradient(listOf(TallyColors.Navy, TallyColors.NavyDark, Color(0xFF070B12)))),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(modifier = Modifier.size(136.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(modifier = Modifier.size(168.dp).scale(atomScale.value), contentAlignment = Alignment.Center) {
                 val goldColor = TallyColors.Gold
+                val electronCyan = Color(0xFF9FEAF9)
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                    rotate(spinA) {
-                        drawOval(
-                            color = goldColor.copy(alpha = 0.55f), style = stroke,
-                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = Size(size.width * 0.88f, size.height * 0.52f)
+                    val stroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round)
+                    val rx = size.width * 0.43f
+                    val ry = size.height * 0.16f
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val angles = listOf(0f, 60f, 120f)
+                    val orbitColors = listOf(electronCyan, Color.White.copy(alpha = 0.9f), goldColor)
+                    val phaseOffsets = listOf(0f, 120f, 240f)
+
+                    rotate(atomSpin) {
+                        angles.forEachIndexed { idx, tilt ->
+                            rotate(tilt) {
+                                drawOval(
+                                    color = orbitColors[idx].copy(alpha = 0.78f),
+                                    style = stroke,
+                                    topLeft = Offset(cx - rx, cy - ry),
+                                    size = Size(rx * 2f, ry * 2f)
+                                )
+                                val rad = Math.toRadians((orbitAngle + phaseOffsets[idx]).toDouble())
+                                val ex = cx + (kotlin.math.cos(rad) * rx).toFloat()
+                                val ey = cy + (kotlin.math.sin(rad) * ry).toFloat()
+                                drawCircle(
+                                    color = orbitColors[idx].copy(alpha = 0.35f),
+                                    radius = 9.dp.toPx(),
+                                    center = Offset(ex, ey)
+                                )
+                                drawCircle(
+                                    color = orbitColors[idx],
+                                    radius = 5.5.dp.toPx(),
+                                    center = Offset(ex, ey)
+                                )
+                            }
+                        }
+                        // Glowing Electron Nucleus
+                        drawCircle(
+                            color = electronCyan.copy(alpha = 0.25f),
+                            radius = 22.dp.toPx() * pulse,
+                            center = Offset(cx, cy)
+                        )
+                        drawCircle(
+                            color = electronCyan,
+                            radius = 11.dp.toPx() * pulse,
+                            center = Offset(cx, cy)
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 5.dp.toPx(),
+                            center = Offset(cx, cy)
                         )
                     }
-                    rotate(spinB + 60f) {
-                        drawOval(
-                            color = Color.White.copy(alpha = 0.45f), style = stroke,
-                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = Size(size.width * 0.88f, size.height * 0.52f)
-                        )
-                    }
-                    rotate(spinA + 120f) {
-                        drawOval(
-                            color = goldColor.copy(alpha = 0.35f), style = stroke,
-                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = Size(size.width * 0.88f, size.height * 0.52f)
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .size(58.dp)
-                        .scale(emblemScale.value * pulse)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(TallyColors.Gold),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 30.sp)
                 }
             }
             Row(
@@ -1874,11 +1899,11 @@ fun LedgerDeskEntranceSplash() {
                 modifier = Modifier.offset(y = textOffsetY.value.dp).alpha(textAlpha.value)
             )
             Box(
-                modifier = Modifier.padding(top = 6.dp).width(200.dp).height(4.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.18f))
+                modifier = Modifier.padding(top = 6.dp).width(210.dp).height(4.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.18f))
             ) {
                 Box(
                     modifier = Modifier.fillMaxHeight().fillMaxWidth(barProgress.value).clip(RoundedCornerShape(99.dp))
-                        .background(Brush.horizontalGradient(listOf(TallyColors.Gold, Color.White, TallyColors.Gold)))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF9FEAF9), Color.White, TallyColors.Gold)))
                 )
             }
         }

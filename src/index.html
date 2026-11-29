@@ -10,10 +10,31 @@
 <body>
   <div id="app-splash" class="app-splash" aria-hidden="true">
     <div class="splash-orbit-wrap">
-      <div class="splash-ring splash-ring-1"></div>
-      <div class="splash-ring splash-ring-2"></div>
-      <div class="splash-ring splash-ring-3"></div>
-      <div class="splash-emblem">L</div>
+      <svg class="electron-svg" viewBox="0 0 160 160" width="144" height="144" aria-hidden="true">
+        <defs>
+          <radialGradient id="nucGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="45%" stop-color="#9feaf9"/>
+            <stop offset="100%" stop-color="#47848f"/>
+          </radialGradient>
+        </defs>
+        <g class="electron-atom-group">
+          <g transform="translate(80 80) rotate(0)">
+            <ellipse class="electron-orbit orbit-a" cx="0" cy="0" rx="64" ry="24"/>
+            <circle class="electron-dot dot-a" cx="0" cy="0" r="6"/>
+          </g>
+          <g transform="translate(80 80) rotate(60)">
+            <ellipse class="electron-orbit orbit-b" cx="0" cy="0" rx="64" ry="24"/>
+            <circle class="electron-dot dot-b" cx="0" cy="0" r="6"/>
+          </g>
+          <g transform="translate(80 80) rotate(-60)">
+            <ellipse class="electron-orbit orbit-c" cx="0" cy="0" rx="64" ry="24"/>
+            <circle class="electron-dot dot-c" cx="0" cy="0" r="6"/>
+          </g>
+          <circle class="electron-nucleus-halo" cx="80" cy="80" r="22"/>
+          <circle class="electron-nucleus" cx="80" cy="80" r="11" fill="url(#nucGlow)"/>
+        </g>
+      </svg>
     </div>
     <div class="splash-title-row">
       <span class="splash-title">LedgerDesk</span>

@@ -3465,8 +3465,8 @@ async function start() {
   if (splash) {
     setTimeout(() => {
       splash.classList.add('splash-exit');
-      setTimeout(() => splash.remove(), 480);
-    }, 1550);
+      setTimeout(() => splash.remove(), 500);
+    }, 2400);
   }
   bindEvents();
   window.ledgerDesk.onWorkspaceUpdated?.((workspace) => {
