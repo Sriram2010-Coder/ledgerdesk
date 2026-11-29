@@ -1115,18 +1115,33 @@ function budgetsPage() {
 function currenciesPage() {
   const company = state.workspace.activeCompany;
   if (!company) return dashboard();
-  const currencies = state.workspace.currencies || [];
+  const baseCode = company.currency || 'INR';
+  const query = (state.currencyQuery || '').trim().toLowerCase();
+  const currencies = (state.workspace.currencies || []).filter((c) => {
+    if (!query) return true;
+    return String(c.code || '').toLowerCase().includes(query) ||
+      String(c.name || '').toLowerCase().includes(query) ||
+      String(c.symbol || '').toLowerCase().includes(query);
+  });
   const rows = currencies.length
     ? currencies.map((c) => {
-      const rateText = (Number(c.exchange_rate_bp) / 10000).toFixed(4);
+      const rateNum = Number(c.exchange_rate_bp) / 10000;
+      const rateText = rateNum.toFixed(4);
+      const inverseText = rateNum > 0 ? (1 / rateNum).toFixed(4) + ' ' + escapeHtml(baseCode) : '—';
       const action = c.is_base
         ? '<span class="balance-ok">Base currency</span>'
-        : '<button class="row-action" data-action="edit-currency-rate" data-id="' + escapeHtml(c.id) + '">Update rate</button>';
-      return '<tr><td><strong>' + escapeHtml(c.code) + '</strong></td><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.symbol) + '</td><td class="numeric">' + c.decimal_places + '</td><td class="numeric">' + escapeHtml(rateText) + '</td><td><div class="row-actions">' + action + '</div></td></tr>';
+        : '<button class="row-action" data-action="edit-currency-rate" data-id="' + escapeHtml(c.id) + '">Edit</button>';
+      return '<tr><td><strong>' + escapeHtml(c.code) + '</strong></td><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.symbol) + '</td><td class="numeric">' + c.decimal_places + '</td><td class="numeric">' + escapeHtml(rateText) + '</td><td class="numeric">' + inverseText + '</td><td><div class="row-actions">' + action + '</div></td></tr>';
     }).join('')
-    : emptyRow(6, 'No currencies configured.');
-  return heading('MULTI-CURRENCY FOUNDATION', 'Currencies', 'Jurisdiction-neutral currency definitions and exchange rates for ' + company.name, '<button class="button button-primary" data-action="new-currency">＋ Add currency</button>') +
-    '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>CODE</th><th>NAME</th><th>SYMBOL</th><th class="numeric">DECIMALS</th><th class="numeric">EXCHANGE RATE</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+    : emptyRow(7, 'No currencies match your filter.');
+  const actions = '<button class="button button-quiet" data-action="sync-live-currencies">⟳ Sync Live Rates (Internet)</button><button class="button button-primary" data-action="new-currency">＋ Add currency</button>';
+  const syncBanner = state.lastCurrencySync
+    ? '<div class="form-note" style="margin-bottom:10px">Live rates synced from <strong>' + escapeHtml(state.lastCurrencySync.source) + '</strong> (' + escapeHtml(state.lastCurrencySync.count) + ' currencies, base ' + escapeHtml(state.lastCurrencySync.base) + ').</div>'
+    : '';
+  return heading('MULTI-CURRENCY & LIVE INTERNET RATES', 'Currencies (' + (state.workspace.currencies || []).length + ')', 'Live internet rates & manual symbol/value editing for ' + company.name, actions) +
+    syncBanner +
+    '<div style="margin-bottom:10px"><input id="currency-search" type="search" value="' + escapeHtml(state.currencyQuery || '') + '" placeholder="Filter currencies by code, name, or symbol (e.g. USD, $, Euro, AED)..." style="width:100%;max-width:420px;padding:6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink)"></div>' +
+    '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>CODE</th><th>NAME</th><th>SYMBOL</th><th class="numeric">DECIMALS</th><th class="numeric">1 ' + escapeHtml(baseCode) + ' =</th><th class="numeric">1 UNIT =</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
 }
 
 function stockGroupsPage() {
@@ -2408,6 +2423,11 @@ function bindEvents() {
       if (dialog && typeof dialog.close === 'function') dialog.close();
       return navigateGoTo('sync-center');
     }
+    if (action === 'settings-open-themes') {
+      const dialog = $('#settings-dialog');
+      if (dialog && typeof dialog.close === 'function') dialog.close();
+      return openThemeDialog();
+    }
     if (action === 'open-themes') return openThemeDialog();
     if (action === 'select-theme') {
       const themeId = actionButton.dataset.themeId;
@@ -2454,14 +2474,28 @@ function bindEvents() {
     }
     if (action === 'new-budget') return openBudgetDialog();
     if (action === 'new-currency') return openCurrencyDialog();
+    if (action === 'sync-live-currencies') {
+      try {
+        notify('Fetching live world currency rates...');
+        const res = await window.ledgerDesk.syncLiveCurrencies();
+        state.workspace = res.workspace;
+        state.lastCurrencySync = res;
+        render();
+        notify('Synced ' + res.count + ' currencies from ' + res.source + '.');
+      } catch (error) { notify(error.message); }
+      return;
+    }
     if (action === 'edit-currency-rate') {
       const c = (state.workspace.currencies || []).find((x) => x.id === actionButton.dataset.id);
       if (!c) return;
       const form = $('#currency-rate-form');
       form.reset();
       form.elements.id.value = c.id;
+      form.elements.name.value = c.name || '';
+      form.elements.symbol.value = c.symbol || '';
+      form.elements.decimalPlaces.value = String(c.decimal_places ?? 2);
       form.elements.rate.value = (Number(c.exchange_rate_bp) / 10000).toFixed(4);
-      $('#currency-rate-title').textContent = 'Update rate for ' + c.code;
+      $('#currency-rate-title').textContent = 'Edit ' + c.code;
       $('#currency-rate-dialog').showModal();
     }
     if (action === 'new-stock-group') return openStockGroupDialog();
@@ -3015,11 +3049,29 @@ function bindEvents() {
       event.preventDefault();
       const f = event.target;
       try {
-        state.workspace = await window.ledgerDesk.updateCurrencyRate({ id: f.elements.id.value, rate: f.elements.rate.value });
+        state.workspace = await window.ledgerDesk.updateCurrencyDetails({
+          id: f.elements.id.value,
+          name: f.elements.name.value,
+          symbol: f.elements.symbol.value,
+          decimalPlaces: Number(f.elements.decimalPlaces.value),
+          exchangeRate: f.elements.rate.value
+        });
         $('#currency-rate-dialog').close();
         render();
-        notify('Exchange rate updated.');
+        notify('Currency updated.');
       } catch (error) { notify(error.message); }
+    }
+  });
+  document.addEventListener('input', (event) => {
+    if (event.target.id === 'currency-search') {
+      const pos = event.target.selectionStart || 0;
+      state.currencyQuery = event.target.value;
+      render();
+      const input = $('#currency-search');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(pos, pos);
+      }
     }
   });
   document.addEventListener('keydown', (event) => {

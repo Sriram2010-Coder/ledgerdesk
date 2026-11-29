@@ -2656,6 +2656,60 @@ class LedgerDatabase {
     return this.getWorkspaceState();
   }
 
+  updateCurrencyDetails(companyId, currencyId, input) {
+    const currency = asRows(this.database.prepare('SELECT id, is_base FROM currencies WHERE id = ? AND company_id = ?', [currencyId, companyId]))[0];
+    if (!currency) throw new Error('That currency could not be found.');
+    const name = String(input?.name || '').trim();
+    if (name.length < 2 || name.length > 60) throw new Error('Currency name must be between 2 and 60 characters.');
+    const symbol = String(input?.symbol || '').trim().slice(0, 8);
+    if (!symbol) throw new Error('Enter a currency symbol.');
+    const decimalPlaces = Number(input?.decimalPlaces ?? 2);
+    if (!Number.isInteger(decimalPlaces) || decimalPlaces < 0 || decimalPlaces > 4) throw new Error('Decimal places must be between 0 and 4.');
+    let rateBp = 10000;
+    if (!currency.is_base) {
+      const numericRate = Number(input?.exchangeRate);
+      if (!Number.isFinite(numericRate) || numericRate <= 0) throw new Error('Exchange rate must be greater than zero.');
+      rateBp = Math.max(1, Math.round(numericRate * 10000));
+    }
+    this.mutate(() => this.database.run(
+      'UPDATE currencies SET name = ?, symbol = ?, decimal_places = ?, exchange_rate_bp = ? WHERE id = ? AND company_id = ?',
+      [name, symbol, decimalPlaces, rateBp, currencyId, companyId]
+    ));
+    return this.getWorkspaceState();
+  }
+
+  syncLiveCurrencies(companyId, ratesMap, getMeta) {
+    const existingRows = asRows(this.database.prepare('SELECT id, code, is_base FROM currencies WHERE company_id = ?', [companyId]));
+    const existingByCode = new Map(existingRows.map((r) => [String(r.code).toUpperCase(), r]));
+    const now = new Date().toISOString();
+    let count = 0;
+
+    this.mutate(() => {
+      for (const [rawCode, rawRate] of Object.entries(ratesMap || {})) {
+        const code = String(rawCode || '').trim().toUpperCase();
+        const numericRate = Number(rawRate);
+        if (!/^[A-Z]{3}$/.test(code) || !Number.isFinite(numericRate) || numericRate <= 0) continue;
+        const rateBp = Math.max(1, Math.round(numericRate * 10000));
+        const existing = existingByCode.get(code);
+        if (existing) {
+          if (!existing.is_base) {
+            this.database.run('UPDATE currencies SET exchange_rate_bp = ? WHERE id = ? AND company_id = ?', [rateBp, existing.id, companyId]);
+            count += 1;
+          }
+        } else {
+          const meta = getMeta(code);
+          this.database.run(
+            'INSERT INTO currencies (id, company_id, code, name, symbol, decimal_places, is_base, exchange_rate_bp, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)',
+            [randomUUID(), companyId, code, meta.name, meta.symbol, meta.decimals, rateBp, now]
+          );
+          count += 1;
+        }
+      }
+    });
+
+    return { workspace: this.getWorkspaceState(), count };
+  }
+
   createStockGroup(companyId, input) {
     const name = String(input?.name || '').trim();
     if (name.length < 2 || name.length > 80) throw new Error('Stock group name must be between 2 and 80 characters.');

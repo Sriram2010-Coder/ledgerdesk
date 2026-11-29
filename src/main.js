@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash, randomUUID } = require('node:crypto');
 const { LedgerDatabase } = require('./database');
+const { getCurrencyMeta, fetchLiveExchangeRates } = require('./world-currencies');
 const { parseCsv } = require('./csv');
 
 let database;
@@ -153,6 +154,28 @@ function registerHandlers() {
   handle('reports:comparative-pl', (input) => database.getComparativeProfitAndLoss(activeCompanyId(), input));
   handle('currency:create', (input) => database.createCurrency(activeCompanyId(), input));
   handle('currency:update-rate', (input) => database.updateCurrencyRate(activeCompanyId(), input.id, input.rate));
+  handle('currency:update-details', (input) => database.updateCurrencyDetails(activeCompanyId(), input.id, input));
+  ipcMain.handle('currency:sync-live', async () => {
+    try {
+      const companyId = activeCompanyId();
+      const workspace = database.getWorkspaceState();
+      const baseCode = workspace.activeCompany?.currency || 'INR';
+      const live = await fetchLiveExchangeRates(baseCode);
+      const result = database.syncLiveCurrencies(companyId, live.rates, getCurrencyMeta);
+      return {
+        ok: true,
+        data: {
+          workspace: result.workspace,
+          count: result.count,
+          base: live.base,
+          source: live.source,
+          updatedAt: live.updatedAt
+        }
+      };
+    } catch (error) {
+      return { ok: false, error: error.message || 'Live currency sync failed.' };
+    }
+  });
   handle('stock-group:create', (input) => database.createStockGroup(activeCompanyId(), input));
   handle('stock-group:update', (input) => database.updateStockGroup(activeCompanyId(), input.id, input));
   handle('recurring:create', (input) => database.createRecurringTemplate(activeCompanyId(), input));

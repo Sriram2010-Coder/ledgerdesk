@@ -47,6 +47,7 @@ enum class Screen(val title: String) {
     BALANCE_SHEET("Balance Sheet"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
+    CURRENCIES("Currencies & Live Rates"),
     SYNC("Desktop Sync & Interlink")
 }
 
@@ -269,6 +270,30 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 )
                 Screen.STOCK_SUMMARY -> StockSummaryScreen(snapshot.stockSummary)
                 Screen.RATIO_ANALYSIS -> RatioAnalysisScreen(snapshot)
+                Screen.CURRENCIES -> CurrenciesScreen(
+                    snapshot = snapshot,
+                    onSyncLive = {
+                        val cid = snapshot.activeCompany?.id ?: return@CurrenciesScreen
+                        val base = snapshot.activeCompany?.currency ?: "INR"
+                        scope.launch {
+                            runCatching {
+                                toast("Fetching live rates...")
+                                val live = CurrencyRepository.fetchLiveRates(base)
+                                val count = db.syncLiveCurrencies(cid, live.rates)
+                                reload()
+                                toast("Synced $count currencies from ${live.source}!")
+                            }.onFailure { toast(it.message ?: "Sync failed") }
+                        }
+                    },
+                    onSaveManual = { existingId, code, name, symbol, decimals, rate ->
+                        val cid = snapshot.activeCompany?.id ?: return@CurrenciesScreen
+                        runCatching {
+                            db.saveManualCurrency(cid, existingId, code, name, symbol, decimals, rate)
+                            reload()
+                            toast("Currency saved!")
+                        }.onFailure { toast(it.message ?: "Error") }
+                    }
+                )
                 Screen.SYNC -> SyncScreen(
                     host = syncHost,
                     onHostChange = {
@@ -345,6 +370,10 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             onOpenSync = {
                 showSettings = false
                 screen = Screen.SYNC
+            },
+            onOpenThemes = {
+                showSettings = false
+                showThemePicker = true
             },
             onDismiss = { showSettings = false }
         )
@@ -449,13 +478,12 @@ fun GatewayScreen(
                 MenuSectionHeader("COMPANY")
                 GatewayMenuItem("Create Company", "C", onCreateCompany)
                 GatewayMenuItem("Sync / Pull from Desktop", "S") { onNavigate(Screen.SYNC) }
-                MenuSectionHeader("APPEARANCE")
-                GatewayMenuItem("Themes (15 Palettes)", "T", onOpenThemes)
             } else {
                 MenuSectionHeader("MASTERS")
                 GatewayMenuItem("Create Company", "N", onCreateCompany)
                 GatewayMenuItem("Create Ledger", "C", onCreateLedger)
                 GatewayMenuItem("Chart of Accounts", "H") { onNavigate(Screen.CHART_OF_ACCOUNTS) }
+                GatewayMenuItem("Currencies & Live Rates", "U") { onNavigate(Screen.CURRENCIES) }
                 MenuSectionHeader("TRANSACTIONS")
                 GatewayMenuItem("Vouchers (F4–F9)", "V") { onNavigate(Screen.VOUCHER_ENTRY) }
                 GatewayMenuItem("Day Book", "K") { onNavigate(Screen.DAY_BOOK) }
@@ -465,8 +493,6 @@ fun GatewayScreen(
                 GatewayMenuItem("Trial Balance", "T") { onNavigate(Screen.TRIAL_BALANCE) }
                 GatewayMenuItem("Stock Summary", "S") { onNavigate(Screen.STOCK_SUMMARY) }
                 GatewayMenuItem("Ratio Analysis", "R") { onNavigate(Screen.RATIO_ANALYSIS) }
-                MenuSectionHeader("APPEARANCE")
-                GatewayMenuItem("Themes (15 Palettes)", "M", onOpenThemes)
                 MenuSectionHeader("INTERLINK")
                 GatewayMenuItem("Desktop Wi-Fi Sync & .sqlite Backup", "Y") { onNavigate(Screen.SYNC) }
             }
@@ -1050,27 +1076,46 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
 @Composable
 fun SettingsDialog(
     onOpenSync: () -> Unit,
+    onOpenThemes: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings", fontWeight = FontWeight.Bold) },
         text = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
-                    .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
-                    .clickable { onOpenSync() }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Sync", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
-                    Text("Connect Desktop & Mobile over Wi-Fi or USB Tethering", fontSize = 11.sp, color = TallyColors.Muted)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
+                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
+                        .clickable { onOpenSync() }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Sync", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                        Text("Connect Desktop & Mobile over Wi-Fi or USB Tethering", fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
                 }
-                Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
+                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
+                        .clickable { onOpenThemes() }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Themes", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                        Text("15 palettes (Authentic Tally Green, Black, Blue & more)", fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
+                }
             }
         },
         confirmButton = {
@@ -1145,4 +1190,159 @@ fun ThemePickerDialog(
             ) { Text("Done", color = TallyColors.OnPrimary) }
         }
     )
+}
+
+@Composable
+fun CurrenciesScreen(
+    snapshot: WorkspaceSnapshot,
+    onSyncLive: () -> Unit,
+    onSaveManual: (existingId: String?, code: String, name: String, symbol: String, decimals: Int, rate: Double) -> Unit
+) {
+    val baseCode = snapshot.activeCompany?.currency ?: "INR"
+    var query by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<CurrencyRow?>(null) }
+    var showAdd by remember { mutableStateOf(false) }
+
+    val filtered = remember(snapshot.currencies, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) snapshot.currencies
+        else snapshot.currencies.filter {
+            it.code.lowercase().contains(q) ||
+                it.name.lowercase().contains(q) ||
+                it.symbol.lowercase().contains(q)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onSyncLive,
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("⟳ Sync Live Rates", color = TallyColors.OnPrimary, fontSize = 12.sp)
+            }
+            OutlinedButton(
+                onClick = { showAdd = true },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("＋ Add Currency", fontSize = 12.sp)
+            }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search ${snapshot.currencies.size} currencies (USD, $, Euro...)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(filtered, key = { it.id }) { c ->
+                val rate = c.exchangeRateBp / 10000.0
+                val inverse = if (rate > 0.0) 1.0 / rate else 0.0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
+                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(4.dp))
+                        .clickable { if (!c.isBase) editing = c }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${c.code} (${c.symbol}) · ${c.name}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(
+                            if (c.isBase) "Base currency (1.0000)"
+                            else "1 $baseCode = ${"%.4f".format(rate)} ${c.code}   |   1 ${c.code} = ${"%.4f".format(inverse)} $baseCode",
+                            fontSize = 11.sp,
+                            color = TallyColors.Muted
+                        )
+                    }
+                    if (!c.isBase) {
+                        Text("Edit", color = TallyColors.Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAdd || editing != null) {
+        val target = editing
+        var code by remember(target) { mutableStateOf(target?.code ?: "") }
+        var name by remember(target) { mutableStateOf(target?.name ?: "") }
+        var symbol by remember(target) { mutableStateOf(target?.symbol ?: "") }
+        var decimals by remember(target) { mutableStateOf((target?.decimalPlaces ?: 2).toString()) }
+        var rate by remember(target) {
+            mutableStateOf(if (target != null) "%.4f".format(target.exchangeRateBp / 10000.0) else "1.0000")
+        }
+
+        AlertDialog(
+            onDismissRequest = { showAdd = false; editing = null },
+            title = { Text(if (target != null) "Edit ${target.code}" else "Add Currency", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.uppercase().take(3) },
+                        label = { Text("ISO Code (3 letters, e.g. USD)") },
+                        enabled = target == null,
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Currency Name") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = symbol,
+                        onValueChange = { symbol = it.take(8) },
+                        label = { Text("Symbol (e.g. $, €, ₹)") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = decimals,
+                        onValueChange = { decimals = it.filter { ch -> ch.isDigit() }.take(1) },
+                        label = { Text("Decimals (0-4)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = rate,
+                        onValueChange = { rate = it },
+                        label = { Text("Value (1 $baseCode = X)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val dec = decimals.toIntOrNull() ?: 2
+                        val r = rate.toDoubleOrNull() ?: 0.0
+                        onSaveManual(target?.id, code, name, symbol, dec, r)
+                        showAdd = false
+                        editing = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
+                ) { Text("Save", color = TallyColors.OnPrimary) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdd = false; editing = null }) { Text("Cancel") }
+            }
+        )
+    }
 }

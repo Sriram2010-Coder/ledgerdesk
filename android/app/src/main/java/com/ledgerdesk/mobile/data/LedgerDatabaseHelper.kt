@@ -60,6 +60,16 @@ data class StockSummaryRow(
     val valueMinor: Long
 )
 
+data class CurrencyRow(
+    val id: String,
+    val code: String,
+    val name: String,
+    val symbol: String,
+    val decimalPlaces: Int,
+    val isBase: Boolean,
+    val exchangeRateBp: Long
+)
+
 data class WorkspaceSnapshot(
     val companies: List<Company>,
     val activeCompany: Company?,
@@ -77,7 +87,8 @@ data class WorkspaceSnapshot(
     val liabilityRows: List<StatementRow>,
     val assetTotalMinor: Long,
     val liabilityTotalMinor: Long,
-    val stockSummary: List<StockSummaryRow>
+    val stockSummary: List<StockSummaryRow>,
+    val currencies: List<CurrencyRow> = emptyList()
 )
 
 class LedgerDatabaseHelper(private val context: Context) :
@@ -125,6 +136,7 @@ class LedgerDatabaseHelper(private val context: Context) :
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        ensureCurrenciesTable(db)
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS companies (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, country TEXT NOT NULL DEFAULT 'IN',
@@ -327,6 +339,7 @@ class LedgerDatabaseHelper(private val context: Context) :
 
     fun loadWorkspace(): WorkspaceSnapshot {
         val db = readableDatabase
+        ensureCurrenciesTable(writableDatabase)
         val companies = mutableListOf<Company>()
         db.rawQuery("SELECT id, name, currency, fiscal_start_month, books_start_date, state_code FROM companies ORDER BY name", null).use { c ->
             while (c.moveToNext()) {
@@ -422,11 +435,130 @@ class LedgerDatabaseHelper(private val context: Context) :
             }
         }
 
+        val currencies = mutableListOf<CurrencyRow>()
+        db.rawQuery(
+            "SELECT id, code, name, symbol, decimal_places, is_base, exchange_rate_bp FROM currencies WHERE company_id = ? ORDER BY is_base DESC, code ASC",
+            arrayOf(activeCompany.id)
+        ).use { c ->
+            while (c.moveToNext()) {
+                currencies.add(
+                    CurrencyRow(
+                        id = c.getString(0),
+                        code = c.getString(1),
+                        name = c.getString(2),
+                        symbol = c.getString(3),
+                        decimalPlaces = c.getInt(4),
+                        isBase = c.getInt(5) == 1,
+                        exchangeRateBp = c.getLong(6)
+                    )
+                )
+            }
+        }
+        if (currencies.none { it.isBase }) {
+            val baseMeta = CurrencyRepository.metaFor(activeCompany.currency)
+            val baseId = UUID.randomUUID().toString()
+            writableDatabase.execSQL(
+                "INSERT OR IGNORE INTO currencies (id, company_id, code, name, symbol, decimal_places, is_base, exchange_rate_bp, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, 10000, ?)",
+                arrayOf(baseId, activeCompany.id, activeCompany.currency, baseMeta.name, baseMeta.symbol, baseMeta.decimals, Instant.now().toString())
+            )
+            currencies.add(0, CurrencyRow(baseId, activeCompany.currency, baseMeta.name, baseMeta.symbol, baseMeta.decimals, true, 10000L))
+        }
+
         return WorkspaceSnapshot(
             companies, activeCompany, ledgers, recentVouchers, trialBalance,
             totalDebits, totalCredits, incomeRows, expenseRows, incomeTotal, expenseTotal, netProfit,
             assetRows, liabilityRows, assetRows.sumOf { it.amountMinor }, liabilityRows.sumOf { it.amountMinor },
-            stockSummary
+            stockSummary, currencies
         )
+    }
+
+    private fun ensureCurrenciesTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS currencies (
+                id TEXT PRIMARY KEY,
+                company_id TEXT NOT NULL,
+                code TEXT NOT NULL,
+                name TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                decimal_places INTEGER NOT NULL DEFAULT 2,
+                is_base INTEGER NOT NULL DEFAULT 0,
+                exchange_rate_bp INTEGER NOT NULL DEFAULT 10000,
+                created_at TEXT NOT NULL,
+                UNIQUE(company_id, code)
+            )
+        """.trimIndent())
+    }
+
+    fun saveManualCurrency(
+        companyId: String,
+        existingId: String?,
+        rawCode: String,
+        rawName: String,
+        rawSymbol: String,
+        decimalPlaces: Int,
+        rateValue: Double
+    ) {
+        val code = rawCode.trim().uppercase()
+        require(code.length == 3 && code.all { it in 'A'..'Z' }) { "Currency code must be 3 letters (e.g. USD)" }
+        val name = rawName.trim()
+        require(name.length in 2..60) { "Currency name must be 2–60 characters" }
+        val symbol = rawSymbol.trim().take(8)
+        require(symbol.isNotEmpty()) { "Enter a currency symbol" }
+        require(decimalPlaces in 0..4) { "Decimals must be 0–4" }
+        require(rateValue > 0.0) { "Value must be greater than zero" }
+        val rateBp = Math.max(1L, Math.round(rateValue * 10000.0))
+
+        val db = writableDatabase
+        ensureCurrenciesTable(db)
+        if (!existingId.isNullOrBlank()) {
+            db.execSQL(
+                "UPDATE currencies SET name = ?, symbol = ?, decimal_places = ?, exchange_rate_bp = ? WHERE id = ? AND company_id = ?",
+                arrayOf(name, symbol, decimalPlaces, rateBp, existingId, companyId)
+            )
+        } else {
+            db.execSQL(
+                "INSERT INTO currencies (id, company_id, code, name, symbol, decimal_places, is_base, exchange_rate_bp, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?) ON CONFLICT(company_id, code) DO UPDATE SET name=excluded.name, symbol=excluded.symbol, decimal_places=excluded.decimal_places, exchange_rate_bp=excluded.exchange_rate_bp",
+                arrayOf(UUID.randomUUID().toString(), companyId, code, name, symbol, decimalPlaces, rateBp, Instant.now().toString())
+            )
+        }
+    }
+
+    fun syncLiveCurrencies(companyId: String, rates: Map<String, Double>): Int {
+        val db = writableDatabase
+        ensureCurrenciesTable(db)
+        val now = Instant.now().toString()
+        var count = 0
+        db.beginTransaction()
+        try {
+            val existing = mutableMapOf<String, Pair<String, Boolean>>()
+            db.rawQuery("SELECT id, code, is_base FROM currencies WHERE company_id = ?", arrayOf(companyId)).use { c ->
+                while (c.moveToNext()) {
+                    existing[c.getString(1).uppercase()] = c.getString(0) to (c.getInt(2) == 1)
+                }
+            }
+            for ((rawCode, rateVal) in rates) {
+                val code = rawCode.trim().uppercase()
+                if (code.length != 3 || rateVal <= 0.0) continue
+                val rateBp = Math.max(1L, Math.round(rateVal * 10000.0))
+                val match = existing[code]
+                if (match != null) {
+                    if (!match.second) {
+                        db.execSQL("UPDATE currencies SET exchange_rate_bp = ? WHERE id = ? AND company_id = ?", arrayOf(rateBp, match.first, companyId))
+                        count++
+                    }
+                } else {
+                    val meta = CurrencyRepository.metaFor(code)
+                    db.execSQL(
+                        "INSERT INTO currencies (id, company_id, code, name, symbol, decimal_places, is_base, exchange_rate_bp, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
+                        arrayOf(UUID.randomUUID().toString(), companyId, code, meta.name, meta.symbol, meta.decimals, rateBp, now)
+                    )
+                    count++
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return count
     }
 }

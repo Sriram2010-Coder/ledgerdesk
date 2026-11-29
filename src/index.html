@@ -22,7 +22,6 @@
         <button data-action="export-vouchers"><kbd>E:</kbd> Export</button>
         <button disabled aria-label="Sharing is planned"><kbd>M:</kbd> Share</button>
         <button data-action="print-screen"><kbd>P:</kbd> Print</button>
-        <button data-action="open-themes"><kbd>T:</kbd> Themes</button>
         <button data-action="help"><kbd>F1:</kbd> Help</button>
       </nav>
       <div class="top-actions">
@@ -362,9 +361,16 @@
   <dialog id="currency-rate-dialog" class="modal">
     <form id="currency-rate-form" class="modal-form">
       <input name="id" type="hidden">
-      <div class="modal-head"><div><div class="eyebrow">EXCHANGE RATE</div><h2 id="currency-rate-title">Update exchange rate</h2><p>Set conversion rate relative to the base currency.</p></div><button type="button" class="icon-button" data-close="currency-rate-dialog" aria-label="Close">×</button></div>
-      <label class="field">Rate to 1 unit (in base currency)<input name="rate" type="number" min="0.0001" step="0.0001" required></label>
-      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="currency-rate-dialog">Cancel</button><button class="button button-primary">Save rate</button></div>
+      <div class="modal-head"><div><div class="eyebrow">CURRENCY DETAILS &amp; VALUE</div><h2 id="currency-rate-title">Edit currency</h2><p>Manually set the currency symbol, name, decimals, and value.</p></div><button type="button" class="icon-button" data-close="currency-rate-dialog" aria-label="Close">×</button></div>
+      <div class="form-row">
+        <label class="field">Currency name<input name="name" required minlength="2" maxlength="60"></label>
+        <label class="field">Symbol<input name="symbol" required maxlength="8"></label>
+      </div>
+      <div class="form-row">
+        <label class="field">Decimal places<input name="decimalPlaces" type="number" min="0" max="4" required></label>
+        <label class="field">Value (1 Base = X)<input name="rate" type="number" min="0.0001" step="0.0001" required></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close="currency-rate-dialog">Cancel</button><button class="button button-primary">Save currency</button></div>
     </form>
   </dialog>
 
@@ -406,12 +412,19 @@
 
   <dialog id="settings-dialog" class="modal">
     <div class="modal-form">
-      <div class="modal-head"><div><div class="eyebrow">SETTINGS</div><h2>Settings</h2><p>Manage device connection and sync.</p></div><button type="button" class="icon-button" data-close="settings-dialog" aria-label="Close">×</button></div>
+      <div class="modal-head"><div><div class="eyebrow">SETTINGS</div><h2>Settings</h2><p>Manage device sync and appearance themes.</p></div><button type="button" class="icon-button" data-close="settings-dialog" aria-label="Close">×</button></div>
       <div class="settings-list">
         <button type="button" class="settings-item-btn" data-action="settings-open-sync">
           <div>
             <strong>Sync</strong>
             <span>Connect Desktop &amp; Mobile over Wi-Fi or USB Tethering</span>
+          </div>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="settings-item-btn" data-action="settings-open-themes">
+          <div>
+            <strong>Themes</strong>
+            <span>Choose from 15 color palettes (Tally Green, Black, Blue &amp; more)</span>
           </div>
           <span aria-hidden="true">→</span>
         </button>

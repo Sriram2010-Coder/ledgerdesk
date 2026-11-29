@@ -65,6 +65,8 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   getComparativeProfitAndLoss: (input) => invoke('reports:comparative-pl', input),
   createCurrency: (input) => invoke('currency:create', input),
   updateCurrencyRate: (input) => invoke('currency:update-rate', input),
+  updateCurrencyDetails: (input) => invoke('currency:update-details', input),
+  syncLiveCurrencies: () => invoke('currency:sync-live'),
   createStockGroup: (input) => invoke('stock-group:create', input),
   updateStockGroup: (input) => invoke('stock-group:update', input),
   createRecurringTemplate: (input) => invoke('recurring:create', input),
