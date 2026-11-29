@@ -364,7 +364,6 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             QuickKeyButton("V", "Vouchers", Modifier.weight(1f)) { screen = Screen.VOUCHER_ENTRY }
             QuickKeyButton("K", "Day Book", Modifier.weight(1f)) { screen = Screen.DAY_BOOK }
             QuickKeyButton("B", "Bal Sheet", Modifier.weight(1f)) { screen = Screen.BALANCE_SHEET }
-            QuickKeyButton("S", "Sync", Modifier.weight(1f)) { screen = Screen.SYNC }
         }
     }
 
