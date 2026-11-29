@@ -96,12 +96,23 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showCustomTheme by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
 
     LaunchedEffect(Unit) {
         val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
-        TallyColors.applyTheme(savedTheme)
+        if (savedTheme == "custom") {
+            val isDark = prefs.getBoolean("custom_is_dark", false)
+            val header = Color(prefs.getInt("custom_header", 0xFF194D27.toInt()))
+            val accent = Color(prefs.getInt("custom_accent", 0xFF266B38.toInt()))
+            val highlight = Color(prefs.getInt("custom_highlight", 0xFFFFE066.toInt()))
+            val bg = Color(prefs.getInt("custom_bg", 0xFFFFFFFF.toInt()))
+            val text = Color(prefs.getInt("custom_text", 0xFF14261A.toInt()))
+            TallyColors.applyCustomTheme(isDark, header, accent, highlight, bg, text)
+        } else {
+            TallyColors.applyTheme(savedTheme)
+        }
     }
 
     fun reload() {
@@ -155,7 +166,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                         .background(TallyColors.Gold, RoundedCornerShape(2.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("L", color = TallyColors.NavyDark, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                 }
                 Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
@@ -387,7 +398,37 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 prefs.edit().putString("theme_id", theme.id).apply()
                 toast("Theme: ${theme.name}")
             },
+            onOpenCustom = {
+                showThemePicker = false
+                showCustomTheme = true
+            },
             onDismiss = { showThemePicker = false }
+        )
+    }
+
+    if (showCustomTheme) {
+        CustomThemeDialog(
+            initialDark = prefs.getBoolean("custom_is_dark", false),
+            initialHeader = Color(prefs.getInt("custom_header", 0xFF194D27.toInt())),
+            initialAccent = Color(prefs.getInt("custom_accent", 0xFF266B38.toInt())),
+            initialHighlight = Color(prefs.getInt("custom_highlight", 0xFFFFE066.toInt())),
+            initialBg = Color(prefs.getInt("custom_bg", 0xFFFFFFFF.toInt())),
+            initialText = Color(prefs.getInt("custom_text", 0xFF14261A.toInt())),
+            onApply = { isDark, header, accent, highlight, bg, text ->
+                TallyColors.applyCustomTheme(isDark, header, accent, highlight, bg, text)
+                prefs.edit()
+                    .putString("theme_id", "custom")
+                    .putBoolean("custom_is_dark", isDark)
+                    .putInt("custom_header", android.graphics.Color.argb((header.alpha * 255).toInt(), (header.red * 255).toInt(), (header.green * 255).toInt(), (header.blue * 255).toInt()))
+                    .putInt("custom_accent", android.graphics.Color.argb((accent.alpha * 255).toInt(), (accent.red * 255).toInt(), (accent.green * 255).toInt(), (accent.blue * 255).toInt()))
+                    .putInt("custom_highlight", android.graphics.Color.argb((highlight.alpha * 255).toInt(), (highlight.red * 255).toInt(), (highlight.green * 255).toInt(), (highlight.blue * 255).toInt()))
+                    .putInt("custom_bg", android.graphics.Color.argb((bg.alpha * 255).toInt(), (bg.red * 255).toInt(), (bg.green * 255).toInt(), (bg.blue * 255).toInt()))
+                    .putInt("custom_text", android.graphics.Color.argb((text.alpha * 255).toInt(), (text.red * 255).toInt(), (text.green * 255).toInt(), (text.blue * 255).toInt()))
+                    .apply()
+                showCustomTheme = false
+                toast("Custom Theme Applied!")
+            },
+            onDismiss = { showCustomTheme = false }
         )
     }
 }
@@ -402,7 +443,7 @@ fun QuickKeyButton(key: String, label: String, modifier: Modifier = Modifier, on
             .padding(vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(key, color = TallyColors.Navy, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+        Text(key, color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
         Text(label, color = TallyColors.Ink, fontSize = 10.sp, maxLines = 1)
     }
 }
@@ -434,11 +475,11 @@ fun GatewayScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("ACTIVE COMPANY", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                    Text(snapshot.activeCompany?.name ?: "No Company Selected", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark)
+                    Text(snapshot.activeCompany?.name ?: "No Company Selected", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("CURRENT DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                    Text(LocalDate.now().toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark)
+                    Text(LocalDate.now().toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
                 }
             }
             if (snapshot.companies.size > 1) {
@@ -523,7 +564,7 @@ fun GatewayMenuItem(label: String, hotkey: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TallyColors.Ink)
-        Text(hotkey, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Navy)
+        Text(hotkey, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentLink)
     }
     HorizontalDivider(color = TallyColors.Line)
 }
@@ -583,7 +624,7 @@ fun VoucherEntryScreen(
                     t.take(3),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) TallyColors.NavyDark else TallyColors.Muted,
+                    color = if (selected) TallyColors.AccentInk else TallyColors.Muted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .weight(1f)
@@ -660,7 +701,7 @@ fun LedgerDropdown(label: String, ledgers: List<Ledger>, selectedId: String, onS
             colors = OutlinedTextFieldDefaults.colors(
                 disabledTextColor = TallyColors.Ink,
                 disabledBorderColor = TallyColors.Line,
-                disabledLabelColor = TallyColors.NavyDark
+                disabledLabelColor = TallyColors.AccentInk
             )
         )
         Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
@@ -692,7 +733,7 @@ fun DayBookScreen(vouchers: List<VoucherSummary>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(v.date, Modifier.weight(1f), fontSize = 11.sp)
-                Text(v.voucherCode, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TallyColors.NavyDark)
+                Text(v.voucherCode, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TallyColors.AccentInk)
                 Text(v.type, Modifier.weight(1f), fontSize = 11.sp)
                 Text(formatInr(v.totalMinor), Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
             }
@@ -718,7 +759,7 @@ fun ChartOfAccountsScreen(ledgers: List<Ledger>, tb: List<TrialBalanceRow>, onCr
                         "$group (${items.size})",
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
-                        color = TallyColors.NavyDark,
+                        color = TallyColors.AccentInk,
                         modifier = Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(6.dp)
                     )
                 }
@@ -779,8 +820,8 @@ fun TAccountScreen(
             Modifier.fillMaxWidth().background(TallyColors.IceSoft).border(1.dp, TallyColors.Line).padding(10.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(summaryLabel, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark)
-            Text(formatInr(summaryValue), fontWeight = FontWeight.ExtraBold, color = TallyColors.NavyDark)
+            Text(summaryLabel, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
+            Text(formatInr(summaryValue), fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
         }
     }
 }
@@ -789,8 +830,8 @@ fun TAccountScreen(
 fun TAccountPanel(title: String, rows: List<StatementRow>, total: Long) {
     Column(Modifier.fillMaxWidth().border(1.dp, TallyColors.Line)) {
         Row(Modifier.fillMaxWidth().background(TallyColors.Ice).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, fontWeight = FontWeight.ExtraBold, color = TallyColors.NavyDark, fontSize = 12.sp)
-            Text("Amount (₹)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 11.sp)
+            Text(title, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk, fontSize = 12.sp)
+            Text("Amount (₹)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 11.sp)
         }
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -850,7 +891,7 @@ fun RatioRow(label: String, value: String) {
         Modifier.fillMaxWidth().border(1.dp, TallyColors.Line).background(TallyColors.IceSoft).padding(12.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark)
+        Text(label, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
         Text(value, fontWeight = FontWeight.ExtraBold, color = TallyColors.Ink)
     }
 }
@@ -896,7 +937,7 @@ fun SyncScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("Live USB Tethering & Wi-Fi Sync (Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        Text("Live USB Tethering & Wi-Fi Sync (Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
         Text(
             (if (usbActive) "USB Tethering: ON · " else "") + "Device IP(s): ${phoneIps.joinToString(", ").ifBlank { "None" }}",
             fontSize = 11.sp,
@@ -934,7 +975,7 @@ fun SyncScreen(
             colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
             modifier = Modifier.fillMaxWidth()
         ) { Text("Pull Full Database from Desktop") }
-        Text(statusText, fontSize = 12.sp, color = TallyColors.NavyDark)
+        Text(statusText, fontSize = 12.sp, color = TallyColors.AccentInk)
 
         val st = desktopStatus
         if (st != null) {
@@ -949,7 +990,7 @@ fun SyncScreen(
                 Text(
                     "Connected Devices (${st.connectedCount}) · Desktop: ${st.hostname}",
                     fontWeight = FontWeight.Bold,
-                    color = TallyColors.NavyDark,
+                    color = TallyColors.AccentInk,
                     fontSize = 12.sp
                 )
                 st.connectedDevices.forEach { dev ->
@@ -963,7 +1004,7 @@ fun SyncScreen(
         }
 
         HorizontalDivider(color = TallyColors.Line)
-        Text("Portable .sqlite File Interlink", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        Text("Portable .sqlite File Interlink", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
         Text("Open a .sqlite backup created by LedgerDesk Desktop, or export your Android database back to Desktop.", fontSize = 11.sp, color = TallyColors.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = onImportSqlite, modifier = Modifier.weight(1f)) { Text("Import .sqlite") }
@@ -971,7 +1012,7 @@ fun SyncScreen(
         }
 
         HorizontalDivider(color = TallyColors.Line)
-        Text("Step-by-Step Sync Guide (Wi-Fi)", fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 14.sp)
+        Text("Step-by-Step Sync Guide (Wi-Fi)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
         SyncStepCard(1, "Start LedgerDesk Desktop", "Open LedgerDesk on your Mac or Windows PC. Look at the bottom-right status bar for SYNC: <ip>:4789.")
         SyncStepCard(2, "Same Wi-Fi Network", "Ensure this Android phone and your Desktop computer are on the exact same Wi-Fi router.")
         SyncStepCard(3, "Allow Firewall Access", "If macOS or Windows Firewall asks to allow incoming connections for LedgerDesk, click Allow.")
@@ -1001,7 +1042,7 @@ fun SyncStepCard(step: Int, title: String, description: String) {
             Text("$step", color = TallyColors.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, color = TallyColors.NavyDark, fontSize = 12.sp)
+            Text(title, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 12.sp)
             Text(description, color = TallyColors.Muted, fontSize = 11.sp)
         }
     }
@@ -1098,7 +1139,7 @@ fun SettingsDialog(
                         Text("Sync", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
                         Text("Connect Desktop & Mobile over Wi-Fi or USB Tethering", fontSize = 11.sp, color = TallyColors.Muted)
                     }
-                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
                 }
                 Row(
                     modifier = Modifier
@@ -1114,7 +1155,7 @@ fun SettingsDialog(
                         Text("Themes", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
                         Text("15 palettes (Authentic Tally Green, Black, Blue & more)", fontSize = 11.sp, color = TallyColors.Muted)
                     }
-                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
                 }
             }
         },
@@ -1128,6 +1169,7 @@ fun SettingsDialog(
 fun ThemePickerDialog(
     currentThemeId: String,
     onSelect: (com.ledgerdesk.mobile.ui.LedgerTheme) -> Unit,
+    onOpenCustom: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -1176,9 +1218,32 @@ fun ThemePickerDialog(
                                 )
                             }
                             if (isActive) {
-                                Text("✓", color = TallyColors.Navy, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                                Text("✓", color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             }
                         }
+                    }
+                }
+                item {
+                    val isCustom = currentThemeId == "custom"
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (isCustom) 2.dp else 1.dp,
+                                color = if (isCustom) TallyColors.AccentLink else TallyColors.Line,
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .background(TallyColors.IceSoft, RoundedCornerShape(6.dp))
+                            .clickable { onOpenCustom() }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Custom Theme (Color Palette)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                            Text("Build your own theme with custom colors", fontSize = 11.sp, color = TallyColors.Muted)
+                        }
+                        Text("Customize →", color = TallyColors.AccentLink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
@@ -1190,6 +1255,100 @@ fun ThemePickerDialog(
             ) { Text("Done", color = TallyColors.OnPrimary) }
         }
     )
+}
+
+@Composable
+fun CustomThemeDialog(
+    initialDark: Boolean,
+    initialHeader: Color,
+    initialAccent: Color,
+    initialHighlight: Color,
+    initialBg: Color,
+    initialText: Color,
+    onApply: (Boolean, Color, Color, Color, Color, Color) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var isDark by remember { mutableStateOf(initialDark) }
+    var header by remember { mutableStateOf(initialHeader) }
+    var accent by remember { mutableStateOf(initialAccent) }
+    var highlight by remember { mutableStateOf(initialHighlight) }
+    var bg by remember { mutableStateOf(initialBg) }
+    var text by remember { mutableStateOf(initialText) }
+
+    val headerChoices = listOf(Color(0xFF194D27), Color(0xFF1D365D), Color(0xFF09090B), Color(0xFF7F1D1D), Color(0xFF312E81), Color(0xFF581C87), Color(0xFF78350F), Color(0xFF115E59))
+    val accentChoices = listOf(Color(0xFF266B38), Color(0xFF2A4B7C), Color(0xFF27272A), Color(0xFF991B1B), Color(0xFF4338CA), Color(0xFF7E22CE), Color(0xFF92400E), Color(0xFF0F766E))
+    val highlightChoices = listOf(Color(0xFFFFE066), Color(0xFFFACC15), Color(0xFFFDE047), Color(0xFFFFD166), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFFB7185), Color(0xFFF59E0B))
+    val bgChoices = listOf(Color(0xFFFFFFFF), Color(0xFFF3FAF4), Color(0xFFF8FAFC), Color(0xFFFDF9EF), Color(0xFF09090B), Color(0xFF0B1120), Color(0xFF06110A), Color(0xFF140C09))
+    val textChoices = listOf(Color(0xFF14261A), Color(0xFF1A2433), Color(0xFF0F172A), Color(0xFF2E1D0D), Color(0xFFF4F4F5), Color(0xFFECFDF5), Color(0xFFF5EBE0), Color(0xFFE2E8F0))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Custom Theme Palette", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Dark Mode", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                    Switch(
+                        checked = isDark,
+                        onCheckedChange = { checked ->
+                            isDark = checked
+                            if (checked) {
+                                bg = Color(0xFF09090B)
+                                text = Color(0xFFF4F4F5)
+                            } else {
+                                bg = Color(0xFFFFFFFF)
+                                text = Color(0xFF1A2433)
+                            }
+                        }
+                    )
+                }
+                PaletteRow("Top Header", headerChoices, header) { header = it }
+                PaletteRow("Accent / Menu", accentChoices, accent) { accent = it }
+                PaletteRow("Highlight / Gold", highlightChoices, highlight) { highlight = it }
+                PaletteRow("Background", bgChoices, bg) { bg = it }
+                PaletteRow("Text Color", textChoices, text) { text = it }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApply(isDark, header, accent, highlight, bg, text) },
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
+            ) { Text("Apply Theme", color = TallyColors.OnPrimary) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+fun PaletteRow(label: String, choices: List<Color>, selected: Color, onPick: (Color) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.forEach { color ->
+                val isSel = color == selected
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .background(color, RoundedCornerShape(4.dp))
+                        .border(
+                            width = if (isSel) 2.dp else 1.dp,
+                            color = if (isSel) TallyColors.Gold else Color.Gray.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                        .clickable { onPick(color) }
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1271,7 +1430,7 @@ fun CurrenciesScreen(
                         )
                     }
                     if (!c.isBase) {
-                        Text("Edit", color = TallyColors.Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Edit", color = TallyColors.AccentLink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }

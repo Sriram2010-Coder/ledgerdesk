@@ -334,6 +334,8 @@ object TallyColors {
     var White by mutableStateOf(LEDGER_THEMES.first().white)
     var SurfaceAlt by mutableStateOf(LEDGER_THEMES.first().surfaceAlt)
     var OnPrimary by mutableStateOf(LEDGER_THEMES.first().onPrimary)
+    var AccentInk by mutableStateOf(LEDGER_THEMES.first().navyDark)
+    var AccentLink by mutableStateOf(LEDGER_THEMES.first().navy)
 
     fun applyTheme(themeId: String): LedgerTheme {
         val theme = LEDGER_THEMES.find { it.id == themeId } ?: LEDGER_THEMES.first()
@@ -353,7 +355,37 @@ object TallyColors {
         White = theme.white
         SurfaceAlt = theme.surfaceAlt
         OnPrimary = theme.onPrimary
+        AccentInk = if (theme.isDark) theme.ink else theme.navyDark
+        AccentLink = if (theme.isDark) theme.gold else theme.navy
         return theme
+    }
+
+    fun applyCustomTheme(
+        darkMode: Boolean,
+        headerColor: Color,
+        accentColor: Color,
+        highlightColor: Color,
+        bgColor: Color,
+        textColor: Color
+    ) {
+        currentThemeId = "custom"
+        isDark = darkMode
+        NavyDark = headerColor
+        Navy = accentColor
+        Ice = if (darkMode) Color(0xFF242429) else Color(0xFFE2ECF7)
+        IceSoft = if (darkMode) Color(0xFF1B1B20) else Color(0xFFEEF4FB)
+        Gold = highlightColor
+        GoldBorder = highlightColor
+        Line = if (darkMode) Color(0xFF34343D) else Color(0xFFC7D4E2)
+        Ink = textColor
+        Muted = if (darkMode) Color(0xFFA1A1AA) else Color(0xFF5A697D)
+        Green = if (darkMode) Color(0xFF4ADE80) else Color(0xFF1D6F42)
+        Red = if (darkMode) Color(0xFFF87171) else Color(0xFFA1302A)
+        White = bgColor
+        SurfaceAlt = if (darkMode) Color(0xFF18181D) else Color(0xFFFAFCFF)
+        OnPrimary = Color(0xFFFFFFFF)
+        AccentInk = if (darkMode) textColor else headerColor
+        AccentLink = if (darkMode) highlightColor else accentColor
     }
 
     fun voucherColor(type: String): Color = when (type) {

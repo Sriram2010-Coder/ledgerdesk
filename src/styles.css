@@ -27,6 +27,8 @@
   --card-border: #9cb4d0;
   --on-primary: #ffffff;
   --on-primary-soft: #dce7f5;
+  --accent-ink: #1d365d;
+  --accent-link: #2a4b7c;
   --green: #1d6f42;
   --green-pale: #e6f4ec;
   --red: #a1302a;
@@ -74,7 +76,7 @@ button { cursor: pointer; }
   place-items: center;
   border-radius: 3px;
   background: var(--gold);
-  color: var(--navy-deep);
+  color: var(--accent-ink);
   font-weight: 800;
   font-size: 13px;
 }
@@ -157,7 +159,7 @@ button { cursor: pointer; }
 .settings-icon-btn:hover {
   background: var(--gold);
   border-color: var(--gold-border);
-  color: var(--navy-deep);
+  color: var(--accent-ink);
 }
 .settings-list {
   display: grid;
@@ -178,7 +180,7 @@ button { cursor: pointer; }
   text-align: left;
 }
 .settings-item-btn:hover {
-  border-color: var(--navy);
+  border-color: var(--accent-link);
   background: var(--hover-row);
 }
 .settings-item-btn strong {
@@ -225,7 +227,7 @@ button { cursor: pointer; }
   align-items: center;
   font-size: 12px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 #screen-company-label { font-weight: 600; color: var(--muted); }
 
@@ -274,11 +276,11 @@ button { cursor: pointer; }
 .shortcut-button:hover {
   background: var(--gold);
   border-color: var(--gold-border);
-  color: var(--navy-deep);
+  color: var(--accent-ink);
 }
 .shortcut-button kbd {
   min-width: 26px;
-  color: var(--navy);
+  color: var(--accent-link);
   font-family: inherit;
   font-size: 10px;
   font-weight: 800;
@@ -300,12 +302,12 @@ button { cursor: pointer; }
   align-items: center;
   gap: 16px;
   font-size: 11px;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .status-bar kbd {
   font-family: inherit;
   font-weight: 700;
-  color: var(--navy-deep);
+  color: var(--accent-ink);
 }
 
 /* =====================================================================
@@ -345,7 +347,7 @@ button { cursor: pointer; }
   display: block;
   margin-top: 3px;
   font-size: 12px;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .gateway-period-bar > div:last-child { text-align: right; }
 
@@ -355,7 +357,7 @@ button { cursor: pointer; }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--navy);
+  color: var(--accent-link);
   border-bottom: 1px solid var(--line-soft);
 }
 .gateway-companies-table { width: 100%; border-collapse: collapse; }
@@ -376,7 +378,7 @@ button { cursor: pointer; }
 .gateway-company-row.active-company {
   background: var(--surface-tint);
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .gateway-company-row:hover { background: var(--hover-row); }
 
@@ -394,7 +396,7 @@ button { cursor: pointer; }
 .gateway-link {
   border: 0;
   background: transparent;
-  color: var(--navy);
+  color: var(--accent-link);
   font-weight: 700;
   font-size: 11px;
   text-decoration: underline;
@@ -455,7 +457,7 @@ button { cursor: pointer; }
   text-align: left;
 }
 .tally-menu-item .hotkey {
-  color: var(--navy);
+  color: var(--accent-link);
   font-weight: 800;
   text-decoration: underline;
 }
@@ -468,7 +470,7 @@ button { cursor: pointer; }
 .tally-menu-item.selected,
 .tally-menu-item:focus-visible {
   background: var(--gold);
-  color: var(--navy-deep);
+  color: var(--accent-ink);
   font-weight: 700;
   outline: none;
 }
@@ -487,14 +489,14 @@ button { cursor: pointer; }
 }
 .button-primary {
   background: var(--navy);
-  border-color: var(--navy-dark);
+  border-color: var(--accent-ink);
   color: #ffffff;
 }
 .button-primary:hover { background: var(--navy-dark); }
 .button-quiet {
   background: var(--surface-soft);
   border-color: var(--line);
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .button-quiet:hover { background: var(--ice); }
 
@@ -510,11 +512,11 @@ button { cursor: pointer; }
   margin: 2px 0;
   font-size: 16px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .page-heading p { margin: 0; color: var(--muted); font-size: 11px; }
 .eyebrow {
-  color: var(--navy);
+  color: var(--accent-link);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.9px;
@@ -543,7 +545,7 @@ button { cursor: pointer; }
   background: var(--ice-soft);
   border-bottom: 1px solid var(--line);
 }
-.panel-heading h2 { margin: 0; font-size: 12px; font-weight: 700; color: var(--navy-dark); }
+.panel-heading h2 { margin: 0; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
 .panel-heading p { margin: 2px 0 0; font-size: 10px; color: var(--muted); }
 .table-panel { overflow: hidden; }
 .table-wrap { overflow-x: auto; }
@@ -551,7 +553,7 @@ button { cursor: pointer; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th {
   background: var(--surface-tint);
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.4px;
@@ -574,11 +576,11 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-radius: 2px;
   background: var(--ice-soft);
   border: 1px solid var(--line);
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   font-size: 10px;
   font-weight: 600;
 }
-.voucher-number { font-weight: 700; color: var(--navy-dark); font-variant-numeric: tabular-nums; }
+.voucher-number { font-weight: 700; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 .status-cancelled {
   display: inline-block;
   padding: 2px 6px;
@@ -606,7 +608,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--white);
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   padding: 3px 7px;
   font-size: 10px;
   font-weight: 600;
@@ -628,7 +630,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid transparent;
   border-radius: 2px;
   background: transparent;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   padding: 6px 11px;
   font-size: 12px;
   font-weight: 600;
@@ -649,7 +651,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--ice-soft);
   font-size: 12px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .statement-total td { background: var(--surface-tint); font-weight: 700; border-top: 1px solid var(--line); }
 .cancelled-row td { color: #8c96a4; text-decoration: line-through; }
@@ -662,12 +664,12 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .stat-card { border: 1px solid var(--line); background: var(--white); border-radius: 2px; padding: 10px 12px; }
 .stat-card .stat-label { color: var(--muted); font-size: 10px; font-weight: 700; }
-.stat-card strong { display: block; font-size: 16px; margin-top: 4px; color: var(--navy-dark); font-variant-numeric: tabular-nums; }
+.stat-card strong { display: block; font-size: 16px; margin-top: 4px; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 .stat-card small { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
 .aging-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
 .aging-card { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); }
 .aging-card span { color: var(--muted); font-size: 10px; }
-.aging-card strong { color: var(--navy-dark); font-size: 12px; font-variant-numeric: tabular-nums; }
+.aging-card strong { color: var(--accent-ink); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Filters & Forms */
 .books-filters, .comparative-filters, .search-filters {
@@ -695,7 +697,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   font-size: 11px;
   color: var(--muted);
 }
-.books-summary strong { color: var(--navy-dark); font-variant-numeric: tabular-nums; }
+.books-summary strong { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 .books-empty { padding: 18px; color: var(--muted); font-size: 11px; }
 
 .master-panel { overflow: hidden; }
@@ -739,7 +741,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .modal-head p { margin: 0; font-size: 11px; color: #dce7f5; }
 .icon-button { border: 0; background: transparent; color: #ffffff; font-size: 20px; line-height: 1; padding: 0 2px; }
 
-.field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--navy-dark); font-size: 10px; font-weight: 700; }
+.field { display: grid; gap: 4px; margin-bottom: 10px; color: var(--accent-ink); font-size: 10px; font-weight: 700; }
 .field input, .field select, .field textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -752,7 +754,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   font-weight: 500;
 }
 .field input:focus, .field select:focus, .field textarea:focus {
-  border-color: var(--navy);
+  border-color: var(--accent-link);
   background: var(--focus-bg);
 }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -775,15 +777,15 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 }
 
 /* Voucher Entry Table Lines */
-.voucher-lines-head { display: grid; grid-template-columns: 1.4fr 1fr .85fr .85fr 24px; gap: 6px; color: var(--navy-dark); font-size: 9px; letter-spacing: .6px; font-weight: 700; padding: 4px 0 5px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.voucher-lines-head { display: grid; grid-template-columns: 1.4fr 1fr .85fr .85fr 24px; gap: 6px; color: var(--accent-ink); font-size: 9px; letter-spacing: .6px; font-weight: 700; padding: 4px 0 5px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
 .voucher-lines { display: grid; gap: 5px; }
 .voucher-line { display: grid; grid-template-columns: 1.4fr 1fr .85fr .85fr 24px; gap: 6px; align-items: center; }
 .voucher-line select, .voucher-line input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); padding: 5px 6px; color: var(--ink); outline: none; font-size: 11px; }
 .voucher-line input { text-align: right; font-variant-numeric: tabular-nums; }
-.voucher-line select:focus, .voucher-line input:focus { border-color: var(--navy); background: var(--focus-bg); }
+.voucher-line select:focus, .voucher-line input:focus { border-color: var(--accent-link); background: var(--focus-bg); }
 .remove-line { border: 0; background: transparent; color: var(--muted); font-size: 15px; padding: 2px; }
-.link-button { border: 0; color: var(--navy); background: transparent; padding: 7px 0; font-size: 11px; font-weight: 700; }
-.voucher-total { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px; background: var(--ice-soft); border: 1px solid var(--line); padding: 6px 10px; color: var(--navy-dark); font-size: 11px; }
+.link-button { border: 0; color: var(--accent-link); background: transparent; padding: 7px 0; font-size: 11px; font-weight: 700; }
+.voucher-total { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px; background: var(--ice-soft); border: 1px solid var(--line); padding: 6px 10px; color: var(--accent-ink); font-size: 11px; }
 .voucher-total strong { font-size: 11px; font-variant-numeric: tabular-nums; }
 .voucher-history { padding: 8px 10px; margin-top: 8px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font-size: 10px; }
 .voucher-history ul { margin: 4px 0 0; padding-left: 16px; }
@@ -800,7 +802,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .invoice-line input[type="number"], .fulfillment-line input, .order-line input { text-align: right; font-variant-numeric: tabular-nums; }
 .invoice-totals { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; max-width: 280px; margin: 4px 0 12px auto; padding: 8px 10px; background: var(--ice-soft); border: 1px solid var(--line); font-size: 11px; }
 .invoice-totals > div { display: contents; }
-.invoice-totals strong { text-align: right; color: var(--navy-dark); font-variant-numeric: tabular-nums; }
+.invoice-totals strong { text-align: right; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
 .invoice-totals .invoice-grand-total span, .invoice-totals .invoice-grand-total strong { padding-top: 5px; border-top: 1px solid var(--line); font-weight: 800; }
 
 /* Bank Import & Recon */
@@ -808,7 +810,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .bank-import-mapping { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .bank-import-mapping .field { margin: 0; }
 .bank-recon-section { margin-top: 12px; }
-.bank-recon-section h3, .bank-import-preview h3 { margin: 0 0 6px; color: var(--navy-dark); font-size: 11px; font-weight: 700; }
+.bank-recon-section h3, .bank-import-preview h3 { margin: 0 0 6px; color: var(--accent-ink); font-size: 11px; font-weight: 700; }
 .bank-recon-select { max-width: 260px; min-width: 160px; border: 1px solid var(--line); border-radius: 2px; padding: 4px 6px; font-size: 10px; }
 .bank-recon-action { display: flex; align-items: center; gap: 5px; }
 
@@ -825,12 +827,12 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .go-to-result small { color: var(--muted); font-size: 10px; }
 .go-to-result:hover, .go-to-result:focus-visible, .go-to-result.selected { background: var(--gold); outline: none; }
 .go-to-hint { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 10px; }
-.go-to-hint kbd { color: var(--navy-dark); font-weight: 700; }
+.go-to-hint kbd { color: var(--accent-ink); font-weight: 700; }
 .go-to-empty { padding: 16px; text-align: center; color: var(--muted); font-size: 11px; }
 
 /* v1.3.0 Tree, Variance & Recurring */
 .tree-indent { padding-left: 22px; color: var(--muted); }
-.tree-indent::before { content: '↳ '; color: var(--navy); }
+.tree-indent::before { content: '↳ '; color: var(--accent-link); }
 .variance-positive { color: var(--green); font-weight: 700; }
 .variance-negative { color: var(--red); font-weight: 700; }
 .recurring-badge { display: inline-block; border-radius: 2px; padding: 2px 6px; background: var(--green-pale); color: var(--green); font-size: 10px; font-weight: 700; }
@@ -877,7 +879,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 }
 
 .sub-header-right { display: flex; align-items: center; gap: 10px; }
-.sub-close-btn { border: 0; background: transparent; color: var(--navy-dark); font-size: 15px; font-weight: 700; line-height: 1; padding: 0 4px; border-radius: 2px; }
+.sub-close-btn { border: 0; background: transparent; color: var(--accent-ink); font-size: 15px; font-weight: 700; line-height: 1; padding: 0 4px; border-radius: 2px; }
 .sub-close-btn:hover { background: rgba(29, 54, 93, 0.14); }
 
 /* TallyPrime Full-Screen Voucher & Invoice Workspace */
@@ -917,7 +919,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .tally-vch-ribbon[data-vch="Debit Note"] { background: #9f1239; }
 .tally-vch-ribbon[data-vch="Stock Journal"] { background: #0f766e; }
 
-.tally-vch-meta { display: flex; align-items: center; gap: 14px; font-size: 11px; color: var(--navy-dark); }
+.tally-vch-meta { display: flex; align-items: center; gap: 14px; font-size: 11px; color: var(--accent-ink); }
 .tally-vch-meta label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .tally-vch-meta input, .tally-vch-meta select {
   border: 1px solid var(--line);
@@ -936,7 +938,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--line);
   font-size: 10px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .tally-vch-lines {
   border-left: 1px solid var(--line);
@@ -962,7 +964,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface);
 }
 .tally-vch-line input { text-align: right; font-variant-numeric: tabular-nums; }
-.tally-vch-line select:focus, .tally-vch-line input:focus { border-color: var(--navy); background: var(--focus-bg); outline: none; }
+.tally-vch-line select:focus, .tally-vch-line input:focus { border-color: var(--accent-link); background: var(--focus-bg); outline: none; }
 .tally-cur-bal { font-size: 10px; color: var(--muted); margin-top: 2px; padding-left: 2px; }
 .tally-vch-footer {
   margin-top: auto;
@@ -983,7 +985,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-top: 0;
   font-size: 12px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
 }
 .tally-accept-box {
@@ -1013,7 +1015,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-bottom: 1px solid var(--line);
   font-size: 11px;
   font-weight: 800;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .tally-t-col table td, .tally-t-col table th { padding: 5px 10px; }
 
@@ -1036,7 +1038,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--line);
   font-size: 10px;
   font-weight: 700;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .tally-inv-line {
   display: grid;
@@ -1056,8 +1058,8 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface);
 }
 .tally-inv-line input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
-.tally-inv-line select:focus, .tally-inv-line input:focus { border-color: var(--navy); background: var(--focus-bg); outline: none; }
-.tally-inv-line-amount { text-align: right; font-weight: 700; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--navy-dark); }
+.tally-inv-line select:focus, .tally-inv-line input:focus { border-color: var(--accent-link); background: var(--focus-bg); outline: none; }
+.tally-inv-line-amount { text-align: right; font-weight: 700; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
 .tally-inv-tax-summary {
   display: flex;
   justify-content: flex-end;
@@ -1067,7 +1069,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--line);
   border-top: 0;
   font-size: 11px;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
 }
 .tally-inv-tax-summary strong { font-weight: 800; }
@@ -1076,7 +1078,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .tally-coa-group td {
   background: var(--surface-tint);
   font-weight: 800;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
   border-top: 1px solid var(--line);
 }
 .tally-f11-grid {
@@ -1101,7 +1103,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-bottom: 1px solid var(--line);
   font-size: 10px;
   font-weight: 800;
-  color: var(--navy-dark);
+  color: var(--accent-ink);
 }
 .calc-history {
   max-height: 82px;
@@ -1112,7 +1114,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   color: var(--ink);
 }
 .calc-entry { display: flex; justify-content: space-between; padding: 1px 0; border-bottom: 1px dotted var(--line-soft); }
-.calc-entry strong { color: var(--navy-dark); }
+.calc-entry strong { color: var(--accent-ink); }
 .calc-input-row {
   display: flex;
   align-items: center;
@@ -1121,7 +1123,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
-.calc-input-row span { font-weight: 800; color: var(--navy); }
+.calc-input-row span { font-weight: 800; color: var(--accent-link); }
 .calc-input-row input {
   flex: 1;
   border: 0;
@@ -1149,7 +1151,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   font-weight: 800;
-  color: var(--navy-deep);
+  color: var(--accent-ink);
 }
 .sync-steps {
   display: grid;
@@ -1176,7 +1178,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   font-weight: 800;
   border-radius: 2px;
 }
-.sync-step strong { display: block; color: var(--navy-dark); font-size: 12px; margin-bottom: 2px; }
+.sync-step strong { display: block; color: var(--accent-ink); font-size: 12px; margin-bottom: 2px; }
 .sync-step p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 
 
@@ -1200,7 +1202,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   transition: border-color 0.15s ease, transform 0.12s ease;
 }
 .theme-card:hover {
-  border-color: var(--navy);
+  border-color: var(--accent-link);
   background: var(--hover-row);
 }
 .theme-card.active {
@@ -1255,6 +1257,53 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 /* Subtle Zebra Striping on Report Tables */
 .table-panel tbody tr:nth-child(even):not(.tally-coa-group):not(.statement-total):not(:hover) {
   background: var(--surface-alt);
+}
+
+
+.custom-theme-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-soft);
+}
+.custom-theme-box h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--accent-ink);
+}
+.custom-theme-box p {
+  margin: 0 0 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.custom-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.palette-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.palette-picker input[type="color"] {
+  width: 30px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 @media print {

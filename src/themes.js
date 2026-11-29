@@ -604,7 +604,73 @@
 
   const STORAGE_KEY = 'ledgerdesk_theme_id';
 
+  
+  const CUSTOM_KEY = 'ledgerdesk_custom_theme';
+
+  function getSavedCustomConfig() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_e) {}
+    return {
+      isDark: false,
+      headerBg: '#194d27',
+      accentBg: '#266b38',
+      highlightBg: '#ffe066',
+      canvasBg: '#f3faf4',
+      surfaceBg: '#ffffff',
+      textColor: '#14261a'
+    };
+  }
+
+  function buildCustomTheme(cfg) {
+    const isDark = Boolean(cfg.isDark);
+    return {
+      id: 'custom',
+      name: 'Custom Theme',
+      subtitle: 'Your own custom color palette',
+      isDark,
+      vars: {
+        colorScheme: isDark ? 'dark' : 'light',
+        '--navy': cfg.accentBg || '#266b38',
+        '--navy-dark': cfg.headerBg || '#194d27',
+        '--navy-deep': cfg.headerBg || '#10351a',
+        '--ice': isDark ? '#242429' : '#e2ecf7',
+        '--ice-soft': isDark ? '#1b1b20' : '#eef4fb',
+        '--menu-bg': cfg.surfaceBg || (isDark ? '#141417' : '#f8fafc'),
+        '--gold': cfg.highlightBg || '#ffe066',
+        '--gold-border': '#d4ae20',
+        '--gold-hover': cfg.highlightBg || '#ffd43b',
+        '--ink': cfg.textColor || (isDark ? '#f4f4f5' : '#1a2433'),
+        '--muted': isDark ? '#a1a1aa' : '#5a697d',
+        '--line': isDark ? '#33333b' : '#c7d4e2',
+        '--line-soft': isDark ? '#25252b' : '#e0e8f0',
+        '--canvas': cfg.canvasBg || (isDark ? '#09090b' : '#f8fafc'),
+        '--white': cfg.surfaceBg || (isDark ? '#141417' : '#ffffff'),
+        '--surface': cfg.surfaceBg || (isDark ? '#141417' : '#ffffff'),
+        '--surface-alt': isDark ? '#1a1a1f' : '#fafcff',
+        '--surface-soft': isDark ? '#202026' : '#f5f8fc',
+        '--surface-tint': isDark ? '#27272e' : '#edf3fa',
+        '--hover-row': isDark ? '#2c2818' : '#fffbe6',
+        '--focus-bg': isDark ? '#222015' : '#fffdf0',
+        '--btn-bg': isDark ? 'linear-gradient(180deg, #27272e 0%, #1b1b20 100%)' : 'linear-gradient(180deg, #ffffff 0%, #eaf1f8 100%)',
+        '--btn-border': isDark ? '#3e3e48' : '#c3d1e0',
+        '--divider': isDark ? '#2f2f37' : '#d5e0ec',
+        '--card-border': isDark ? '#44444f' : '#9cb4d0',
+        '--on-primary': '#ffffff',
+        '--on-primary-soft': '#e2e8f0',
+        '--accent-ink': isDark ? (cfg.textColor || '#f4f4f5') : (cfg.headerBg || '#1d365d'),
+        '--accent-link': isDark ? (cfg.highlightBg || '#facc15') : (cfg.accentBg || '#2a4b7c'),
+        '--green': isDark ? '#4ade80' : '#1d6f42',
+        '--green-pale': isDark ? '#0f291a' : '#e6f4ec',
+        '--red': isDark ? '#f87171' : '#a1302a',
+        '--red-pale': isDark ? '#2f1416' : '#fbeceb'
+      }
+    };
+  }
+
   function getThemeById(id) {
+    if (id === 'custom') return buildCustomTheme(getSavedCustomConfig());
     return THEMES.find((t) => t.id === id) || THEMES[0];
   }
 
@@ -638,6 +704,11 @@
   window.LEDGERDESK_THEMES = THEMES;
   window.applyLedgerDeskTheme = applyTheme;
   window.getSavedLedgerDeskThemeId = getSavedThemeId;
+  window.getSavedCustomThemeConfig = getSavedCustomConfig;
+  window.saveCustomLedgerDeskTheme = function (cfg) {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(cfg)); } catch (_e) {}
+    return applyTheme('custom');
+  };
 
   applyTheme(getSavedThemeId());
 })();

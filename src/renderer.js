@@ -84,6 +84,16 @@ function renderThemeGrid() {
 
 function openThemeDialog() {
   renderThemeGrid();
+  if (window.getSavedCustomThemeConfig) {
+    const cfg = window.getSavedCustomThemeConfig();
+    if ($('#ct-header')) $('#ct-header').value = cfg.headerBg || '#194d27';
+    if ($('#ct-accent')) $('#ct-accent').value = cfg.accentBg || '#266b38';
+    if ($('#ct-highlight')) $('#ct-highlight').value = cfg.highlightBg || '#ffe066';
+    if ($('#ct-canvas')) $('#ct-canvas').value = cfg.canvasBg || '#f3faf4';
+    if ($('#ct-surface')) $('#ct-surface').value = cfg.surfaceBg || '#ffffff';
+    if ($('#ct-text')) $('#ct-text').value = cfg.textColor || '#14261a';
+    if ($('#ct-dark')) $('#ct-dark').checked = Boolean(cfg.isDark);
+  }
   const dialog = $('#theme-dialog');
   if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
 }
@@ -2435,6 +2445,23 @@ function bindEvents() {
         const applied = window.applyLedgerDeskTheme(themeId);
         renderThemeGrid();
         notify('Theme switched to ' + applied.name);
+      }
+      return;
+    }
+    if (action === 'save-custom-theme') {
+      if (window.saveCustomLedgerDeskTheme) {
+        const cfg = {
+          isDark: Boolean($('#ct-dark')?.checked),
+          headerBg: $('#ct-header')?.value || '#194d27',
+          accentBg: $('#ct-accent')?.value || '#266b38',
+          highlightBg: $('#ct-highlight')?.value || '#ffe066',
+          canvasBg: $('#ct-canvas')?.value || '#f3faf4',
+          surfaceBg: $('#ct-surface')?.value || '#ffffff',
+          textColor: $('#ct-text')?.value || '#14261a'
+        };
+        window.saveCustomLedgerDeskTheme(cfg);
+        renderThemeGrid();
+        notify('Custom theme applied!');
       }
       return;
     }

@@ -437,6 +437,22 @@
     <div class="modal-form">
       <div class="modal-head"><div><div class="eyebrow">APPEARANCE · 15 THEMES</div><h2>Choose LedgerDesk Theme</h2><p>Switch between classic Tally palettes, green themes, dark/black modes, and executive colors.</p></div><button type="button" class="icon-button" data-close="theme-dialog" aria-label="Close">×</button></div>
       <div id="theme-grid" class="theme-grid"></div>
+      <div class="custom-theme-box">
+        <h3>16. Custom Theme — Color Palette</h3>
+        <p>Create your own theme by picking colors below and saving it.</p>
+        <div class="custom-palette-grid">
+          <label class="palette-picker"><span>Top Header</span><input id="ct-header" type="color" value="#194d27"></label>
+          <label class="palette-picker"><span>Accent / Menu</span><input id="ct-accent" type="color" value="#266b38"></label>
+          <label class="palette-picker"><span>Highlight / Gold</span><input id="ct-highlight" type="color" value="#ffe066"></label>
+          <label class="palette-picker"><span>Background</span><input id="ct-canvas" type="color" value="#f3faf4"></label>
+          <label class="palette-picker"><span>Card Surface</span><input id="ct-surface" type="color" value="#ffffff"></label>
+          <label class="palette-picker"><span>Text Color</span><input id="ct-text" type="color" value="#14261a"></label>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink)"><input id="ct-dark" type="checkbox"> Dark Mode (light text on dark cards)</label>
+          <button type="button" class="button button-primary" data-action="save-custom-theme">Apply Custom Theme</button>
+        </div>
+      </div>
       <div class="modal-actions"><button type="button" class="button button-primary" data-close="theme-dialog">Done</button></div>
     </div>
   </dialog>
