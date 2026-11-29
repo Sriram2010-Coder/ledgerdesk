@@ -95,6 +95,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
 
     LaunchedEffect(Unit) {
@@ -166,13 +167,15 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showThemePicker = true }) {
-                    Text("Themes", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-                TextButton(onClick = { screen = Screen.SYNC }) {
-                    Text("Sync", color = TallyColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
+                    .clickable { showSettings = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙", color = TallyColors.OnPrimary, fontSize = 17.sp)
             }
         }
 
@@ -213,6 +216,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                     onSelectCompany = { id -> db.setActiveCompany(id); reload() },
                     onCreateCompany = { showCreateCompany = true },
                     onCreateLedger = { showCreateLedger = true },
+                    onOpenThemes = { showThemePicker = true },
                     onNavigate = { screen = it }
                 )
                 Screen.VOUCHER_ENTRY -> VoucherEntryScreen(
@@ -336,6 +340,16 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
         }
     }
 
+    if (showSettings) {
+        SettingsDialog(
+            onOpenSync = {
+                showSettings = false
+                screen = Screen.SYNC
+            },
+            onDismiss = { showSettings = false }
+        )
+    }
+
     if (showThemePicker) {
         ThemePickerDialog(
             currentThemeId = TallyColors.currentThemeId,
@@ -370,6 +384,7 @@ fun GatewayScreen(
     onSelectCompany: (String) -> Unit,
     onCreateCompany: () -> Unit,
     onCreateLedger: () -> Unit,
+    onOpenThemes: () -> Unit,
     onNavigate: (Screen) -> Unit
 ) {
     Column(
@@ -428,12 +443,14 @@ fun GatewayScreen(
                 modifier = Modifier.fillMaxWidth().background(TallyColors.Navy).padding(8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Gateway of LedgerDesk", color = TallyColors.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Gateway of LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
             if (snapshot.activeCompany == null) {
                 MenuSectionHeader("COMPANY")
                 GatewayMenuItem("Create Company", "C", onCreateCompany)
                 GatewayMenuItem("Sync / Pull from Desktop", "S") { onNavigate(Screen.SYNC) }
+                MenuSectionHeader("APPEARANCE")
+                GatewayMenuItem("Themes (15 Palettes)", "T", onOpenThemes)
             } else {
                 MenuSectionHeader("MASTERS")
                 GatewayMenuItem("Create Company", "N", onCreateCompany)
@@ -448,6 +465,8 @@ fun GatewayScreen(
                 GatewayMenuItem("Trial Balance", "T") { onNavigate(Screen.TRIAL_BALANCE) }
                 GatewayMenuItem("Stock Summary", "S") { onNavigate(Screen.STOCK_SUMMARY) }
                 GatewayMenuItem("Ratio Analysis", "R") { onNavigate(Screen.RATIO_ANALYSIS) }
+                MenuSectionHeader("APPEARANCE")
+                GatewayMenuItem("Themes (15 Palettes)", "M", onOpenThemes)
                 MenuSectionHeader("INTERLINK")
                 GatewayMenuItem("Desktop Wi-Fi Sync & .sqlite Backup", "Y") { onNavigate(Screen.SYNC) }
             }
@@ -1025,6 +1044,38 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun SettingsDialog(
+    onOpenSync: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settings", fontWeight = FontWeight.Bold) },
+        text = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
+                    .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
+                    .clickable { onOpenSync() }
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Sync", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                    Text("Connect Desktop & Mobile over Wi-Fi or USB Tethering", fontSize = 11.sp, color = TallyColors.Muted)
+                }
+                Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Navy)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
     )
 }
 

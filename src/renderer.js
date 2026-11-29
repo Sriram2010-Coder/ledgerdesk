@@ -1522,9 +1522,13 @@ function render() {
   const workspace = state.workspace;
   const picker = $('#company-picker');
   const headingElement = $('#company-heading');
-  picker.innerHTML = (workspace.companies || []).map((company) => '<option value=\"' + escapeHtml(company.id) + '\"' + (workspace.activeCompany?.id === company.id ? ' selected' : '') + '>' + escapeHtml(company.name) + '</option>').join('');
-  picker.disabled = !workspace.companies.length;
-  headingElement.textContent = workspace.activeCompany ? workspace.activeCompany.name : 'No company selected';
+  if (picker) {
+    picker.innerHTML = (workspace.companies || []).map((company) => '<option value=\"' + escapeHtml(company.id) + '\"' + (workspace.activeCompany?.id === company.id ? ' selected' : '') + '>' + escapeHtml(company.name) + '</option>').join('');
+    picker.disabled = !workspace.companies.length;
+  }
+  if (headingElement) {
+    headingElement.textContent = workspace.activeCompany ? workspace.activeCompany.name : 'No company selected';
+  }
   $('#company-state').innerHTML = gstStateOptions($('#company-state').value || workspace.activeCompany?.state_code || '');
   $$('.gst-state-select').forEach((select) => {
     const selected = select.value || workspace.activeCompany?.state_code || '';
@@ -1570,7 +1574,8 @@ function render() {
   $('#status-path').textContent = labelText;
   if ($('#screen-title')) $('#screen-title').textContent = labelText;
   if ($('#screen-company-label')) $('#screen-company-label').textContent = workspace.activeCompany ? workspace.activeCompany.name : 'No Company Selected';
-  $('#new-voucher-top').disabled = !workspace.activeCompany;
+  const newVoucherTop = $('#new-voucher-top');
+  if (newVoucherTop) newVoucherTop.disabled = !workspace.activeCompany;
 }
 
 function shortcutBar() {
@@ -2242,13 +2247,15 @@ function bindEvents() {
     state.view = 'overview';
     render();
   });
-  $('#new-voucher-top').addEventListener('click', () => openVoucherType('Payment'));
+  const newVoucherTopBtn = $('#new-voucher-top');
+  if (newVoucherTopBtn) newVoucherTopBtn.addEventListener('click', () => openVoucherType('Payment'));
   $('#add-sales-order-line').addEventListener('click', () => addSalesOrderLine());
   $('#add-fulfillment-line').addEventListener('click', () => addFulfillmentLine());
   $('#add-tax-invoice-line').addEventListener('click', () => addTaxInvoiceLine());
   $('#print-tax-invoice').addEventListener('click', printTaxInvoice);
   window.addEventListener('afterprint', () => document.body.classList.remove('printing-tax-invoice'));
-  $('#company-picker').addEventListener('change', async (event) => {
+  const companyPickerEl = $('#company-picker');
+  if (companyPickerEl) companyPickerEl.addEventListener('change', async (event) => {
     try {
       state.workspace = await window.ledgerDesk.setActiveCompany(event.target.value);
       state.booksFrom = '';
@@ -2391,6 +2398,16 @@ function bindEvents() {
     if (action === 'go-to') return openGoTo();
     if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
+    if (action === 'open-settings') {
+      const dialog = $('#settings-dialog');
+      if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+      return;
+    }
+    if (action === 'settings-open-sync') {
+      const dialog = $('#settings-dialog');
+      if (dialog && typeof dialog.close === 'function') dialog.close();
+      return navigateGoTo('sync-center');
+    }
     if (action === 'open-themes') return openThemeDialog();
     if (action === 'select-theme') {
       const themeId = actionButton.dataset.themeId;
