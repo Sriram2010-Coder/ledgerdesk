@@ -214,6 +214,23 @@ class LedgerDatabaseHelper(private val context: Context) :
         File(target.path + "-shm").delete()
         File(target.path + "-journal").delete()
         target.writeBytes(bytes)
+        StorageBackupManager.backupToSharedStorage(context, bytes)
+    }
+
+    fun autoBackupToStorage(): Boolean {
+        return runCatching {
+            val bytes = exportDatabaseBytes()
+            StorageBackupManager.backupToSharedStorage(context, bytes)
+        }.getOrDefault(false)
+    }
+
+    fun restoreFromStorageIfEmpty(): Boolean {
+        val snap = loadWorkspace()
+        if (snap.companies.isNotEmpty()) return false
+        val bytes = StorageBackupManager.restoreFromSharedStorage(context) ?: return false
+        if (bytes.size < 100) return false
+        replaceDatabaseBytes(bytes)
+        return true
     }
 
     fun exportDatabaseBytes(): ByteArray {
@@ -257,6 +274,7 @@ class LedgerDatabaseHelper(private val context: Context) :
         } finally {
             db.endTransaction()
         }
+        autoBackupToStorage()
         return id
     }
 
@@ -277,6 +295,7 @@ class LedgerDatabaseHelper(private val context: Context) :
             "INSERT INTO ledgers (id, company_id, name, group_name, opening_debit_minor, opening_credit_minor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
             arrayOf(UUID.randomUUID().toString(), companyId, cleanName, groupName, debit, credit, Instant.now().toString())
         )
+        autoBackupToStorage()
     }
 
     fun createVoucher(
@@ -335,6 +354,7 @@ class LedgerDatabaseHelper(private val context: Context) :
         } finally {
             db.endTransaction()
         }
+        autoBackupToStorage()
     }
 
     fun loadWorkspace(): WorkspaceSnapshot {

@@ -125,6 +125,10 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     }
 
     LaunchedEffect(Unit) {
+        if (db.restoreFromStorageIfEmpty()) {
+            snapshot = db.loadWorkspace()
+            toast("Restored company data from Storage!")
+        }
         val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
         if (savedTheme == "custom") {
             val isDark = prefs.getBoolean("custom_is_dark", false)
@@ -328,7 +332,21 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                         }
                     },
                     onImportSqlite = { importSqliteLauncher.launch(arrayOf("*/*")) },
-                    onExportSqlite = { exportSqliteLauncher.launch("LedgerDesk-Backup.sqlite") }
+                    onExportSqlite = { exportSqliteLauncher.launch("LedgerDesk-Backup.sqlite") },
+                    onSaveToStorage = {
+                        val ok = db.autoBackupToStorage()
+                        toast(if (ok) "Saved to Documents/LedgerDesk/ledgerdesk.sqlite!" else "Storage backup failed")
+                    },
+                    onRestoreFromStorage = {
+                        val bytes = StorageBackupManager.restoreFromSharedStorage(context)
+                        if (bytes != null && bytes.size >= 100) {
+                            db.replaceDatabaseBytes(bytes)
+                            reload()
+                            toast("Restored company data from Storage!")
+                        } else {
+                            toast("No backup found in Documents/LedgerDesk/")
+                        }
+                    }
                 )
             }
         }
@@ -911,7 +929,9 @@ fun SyncScreen(
     onHostChange: (String) -> Unit,
     onPullFromDesktop: () -> Unit,
     onImportSqlite: () -> Unit,
-    onExportSqlite: () -> Unit
+    onExportSqlite: () -> Unit,
+    onSaveToStorage: () -> Unit,
+    onRestoreFromStorage: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val phoneIps = remember { SyncClient.getDeviceLanIps() }
@@ -1013,6 +1033,20 @@ fun SyncScreen(
         }
 
         HorizontalDivider(color = TallyColors.Line)
+        Text("Device Storage Auto-Backup", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
+        val storageInfo = remember(statusText) { StorageBackupManager.getBackupInfo(context) }
+        Text(
+            "Company data is automatically saved to ${storageInfo.locationLabel}" +
+                if (storageInfo.exists) " (${storageInfo.sizeBytes / 1024} KB)." else " (not yet saved).",
+            fontSize = 11.sp,
+            color = TallyColors.Muted
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onSaveToStorage, modifier = Modifier.weight(1f)) { Text("Save to Storage") }
+            OutlinedButton(onClick = onRestoreFromStorage, modifier = Modifier.weight(1f)) { Text("Restore Storage") }
+        }
+
+        HorizontalDivider(color = TallyColors.Line)
         Text("Portable .sqlite File Interlink", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
         Text("Open a .sqlite backup created by LedgerDesk Desktop, or export your Android database back to Desktop.", fontSize = 11.sp, color = TallyColors.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1037,7 +1071,7 @@ fun SyncStepCard(step: Int, title: String, description: String) {
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, TallyColors.Line)
-            .background(Color(0xFFFAFCFF))
+            .background(TallyColors.SurfaceAlt)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top
