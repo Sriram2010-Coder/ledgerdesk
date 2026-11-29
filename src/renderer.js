@@ -50,13 +50,42 @@ const GO_TO_COMMANDS = [
   ['Ratio Analysis', 'Working capital, liquidity, and profitability ratios', 'ratio-analysis'],
   ['Group Summary', 'Aggregated balances by account group', 'group-summary'],
   ['Monthly Summary', 'Month-by-month debits, credits, and voucher counts', 'monthly-summary'],
-  ['Mobile Sync & Step-by-Step Guide', 'Wi-Fi IP, port 4789, and Android sync instructions', 'sync-center']
+  ['Mobile Sync & Step-by-Step Guide', 'Wi-Fi IP, port 4789, and Android sync instructions', 'sync-center'],
+  ['Themes & Appearance', 'Switch between 15 Tally, Green, Black, and Dark themes', 'open-themes']
 ];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>\"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
+}
+
+function renderThemeGrid() {
+  const grid = $('#theme-grid');
+  if (!grid || !window.LEDGERDESK_THEMES) return;
+  const currentId = window.getSavedLedgerDeskThemeId ? window.getSavedLedgerDeskThemeId() : 'tally-prime-blue';
+  grid.innerHTML = window.LEDGERDESK_THEMES.map((theme) => {
+    const active = theme.id === currentId;
+    const swatches = [
+      theme.vars['--navy-dark'],
+      theme.vars['--navy'],
+      theme.vars['--gold'],
+      theme.vars['--canvas'],
+      theme.vars['--surface']
+    ].map((c) => '<span class="theme-swatch" style="background:' + escapeHtml(c) + '"></span>').join('');
+    const badge = active ? 'Active' : (theme.isDark ? 'Dark' : 'Light');
+    return '<button type="button" class="theme-card' + (active ? ' active' : '') + '" data-action="select-theme" data-theme-id="' + escapeHtml(theme.id) + '">' +
+      '<div class="theme-card-head"><span class="theme-card-title">' + escapeHtml(theme.name) + '</span><span class="theme-badge">' + badge + '</span></div>' +
+      '<div class="theme-card-sub">' + escapeHtml(theme.subtitle) + '</div>' +
+      '<div class="theme-swatch-row">' + swatches + '</div>' +
+    '</button>';
+  }).join('');
+}
+
+function openThemeDialog() {
+  renderThemeGrid();
+  const dialog = $('#theme-dialog');
+  if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
 }
 
 function inrFromMinor(value) {
@@ -141,6 +170,7 @@ function navigateGoTo(command) {
     state.bankReconLedgerId = state.bankReconLedgerId || state.workspace.ledgers.find((ledger) => ledger.group_name === 'Bank Accounts')?.id || '';
   }
   if (command === 'sync-center') state.view = 'syncCenter';
+  if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
     'trial-balance': 'trialBalance', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
     'gst-summary': 'gstSummary', 'stock-summary': 'stockSummary', 'cash-flow': 'cashFlow',
@@ -2361,6 +2391,16 @@ function bindEvents() {
     if (action === 'go-to') return openGoTo();
     if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
+    if (action === 'open-themes') return openThemeDialog();
+    if (action === 'select-theme') {
+      const themeId = actionButton.dataset.themeId;
+      if (window.applyLedgerDeskTheme && themeId) {
+        const applied = window.applyLedgerDeskTheme(themeId);
+        renderThemeGrid();
+        notify('Theme switched to ' + applied.name);
+      }
+      return;
+    }
     if (action === 'refresh-sync-info') {
       try {
         state.syncInfo = await window.ledgerDesk.getSyncInfo();

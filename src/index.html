@@ -23,6 +23,7 @@
         <button data-action="export-vouchers"><kbd>E:</kbd> Export</button>
         <button disabled aria-label="Sharing is planned"><kbd>M:</kbd> Share</button>
         <button data-action="print-screen"><kbd>P:</kbd> Print</button>
+        <button data-action="open-themes"><kbd>T:</kbd> Themes</button>
         <button data-action="help"><kbd>F1:</kbd> Help</button>
       </nav>
       <div class="top-actions">
@@ -405,6 +406,15 @@
     </div>
   </dialog>
 
+  <dialog id="theme-dialog" class="modal modal-wide">
+    <div class="modal-form">
+      <div class="modal-head"><div><div class="eyebrow">APPEARANCE · 15 THEMES</div><h2>Choose LedgerDesk Theme</h2><p>Switch between classic Tally palettes, green themes, dark/black modes, and executive colors.</p></div><button type="button" class="icon-button" data-close="theme-dialog" aria-label="Close">×</button></div>
+      <div id="theme-grid" class="theme-grid"></div>
+      <div class="modal-actions"><button type="button" class="button button-primary" data-close="theme-dialog">Done</button></div>
+    </div>
+  </dialog>
+
+  <script src="themes.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

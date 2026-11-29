@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgerdesk.mobile.data.*
+import com.ledgerdesk.mobile.ui.LEDGER_THEMES
 import com.ledgerdesk.mobile.ui.TallyColors
 import com.ledgerdesk.mobile.ui.formatInr
 import com.ledgerdesk.mobile.ui.formatNetBalance
@@ -56,7 +57,28 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         db = LedgerDatabaseHelper(this)
         setContent {
-            MaterialTheme {
+            val scheme = if (TallyColors.isDark) {
+                darkColorScheme(
+                    primary = TallyColors.Navy,
+                    secondary = TallyColors.Gold,
+                    background = TallyColors.White,
+                    surface = TallyColors.SurfaceAlt,
+                    onPrimary = TallyColors.OnPrimary,
+                    onBackground = TallyColors.Ink,
+                    onSurface = TallyColors.Ink
+                )
+            } else {
+                lightColorScheme(
+                    primary = TallyColors.Navy,
+                    secondary = TallyColors.Gold,
+                    background = TallyColors.White,
+                    surface = TallyColors.SurfaceAlt,
+                    onPrimary = TallyColors.OnPrimary,
+                    onBackground = TallyColors.Ink,
+                    onSurface = TallyColors.Ink
+                )
+            }
+            MaterialTheme(colorScheme = scheme) {
                 LedgerDeskMobileApp(db)
             }
         }
@@ -72,7 +94,13 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     var screen by remember { mutableStateOf(Screen.GATEWAY) }
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
+    var showThemePicker by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
+
+    LaunchedEffect(Unit) {
+        val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
+        TallyColors.applyTheme(savedTheme)
+    }
 
     fun reload() {
         snapshot = db.loadWorkspace()
@@ -127,7 +155,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 ) {
                     Text("L", color = TallyColors.NavyDark, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                 }
-                Text("LedgerDesk", color = TallyColors.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text(
                     "EDU",
                     color = TallyColors.Gold,
@@ -138,8 +166,13 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
-            TextButton(onClick = { screen = Screen.SYNC }) {
-                Text("Sync", color = TallyColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showThemePicker = true }) {
+                    Text("Themes", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                TextButton(onClick = { screen = Screen.SYNC }) {
+                    Text("Sync", color = TallyColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
 
@@ -153,7 +186,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(screen.title, color = TallyColors.NavyDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(screen.title, color = TallyColors.Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     snapshot.activeCompany?.name ?: "No Company",
@@ -164,7 +197,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 if (screen != Screen.GATEWAY) {
                     Text(
                         "✕",
-                        color = TallyColors.NavyDark,
+                        color = TallyColors.Ink,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { screen = Screen.GATEWAY }
                     )
@@ -302,6 +335,18 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             )
         }
     }
+
+    if (showThemePicker) {
+        ThemePickerDialog(
+            currentThemeId = TallyColors.currentThemeId,
+            onSelect = { theme ->
+                TallyColors.applyTheme(theme.id)
+                prefs.edit().putString("theme_id", theme.id).apply()
+                toast("Theme: ${theme.name}")
+            },
+            onDismiss = { showThemePicker = false }
+        )
+    }
 }
 
 @Composable
@@ -339,7 +384,7 @@ fun GatewayScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, TallyColors.Line)
-                .background(Color(0xFFFAFCFF))
+                .background(TallyColors.SurfaceAlt)
                 .padding(12.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -376,8 +421,8 @@ fun GatewayScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.dp, Color(0xFF9CB4D0))
-                .background(Color(0xFFF3F7FC))
+                .border(1.dp, TallyColors.Line)
+                .background(TallyColors.IceSoft)
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth().background(TallyColors.Navy).padding(8.dp),
@@ -416,7 +461,7 @@ fun MenuSectionHeader(title: String) {
         title,
         fontSize = 9.sp,
         fontWeight = FontWeight.ExtraBold,
-        color = Color(0xFF6A7D96),
+        color = TallyColors.Muted,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
     )
@@ -435,7 +480,7 @@ fun GatewayMenuItem(label: String, hotkey: String, onClick: () -> Unit) {
         Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TallyColors.Ink)
         Text(hotkey, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Navy)
     }
-    HorizontalDivider(color = Color(0xFFD5E0EC))
+    HorizontalDivider(color = TallyColors.Line)
 }
 
 @Composable
@@ -936,6 +981,74 @@ fun CreateCompanyDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
 }
 
 @Composable
+fun ThemePickerDialog(
+    currentThemeId: String,
+    onSelect: (com.ledgerdesk.mobile.ui.LedgerTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose Theme (${LEDGER_THEMES.size} Themes)", fontWeight = FontWeight.Bold) },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(LEDGER_THEMES) { theme ->
+                    val isActive = theme.id == currentThemeId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (isActive) 2.dp else 1.dp,
+                                color = if (isActive) TallyColors.Navy else TallyColors.Line,
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .background(
+                                if (isActive) TallyColors.IceSoft else TallyColors.SurfaceAlt,
+                                RoundedCornerShape(6.dp)
+                            )
+                            .clickable { onSelect(theme) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                            Text(theme.subtitle, fontSize = 11.sp, color = TallyColors.Muted)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(theme.navyDark, theme.navy, theme.gold, theme.white).forEach { swatch ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .background(swatch, RoundedCornerShape(3.dp))
+                                        .border(1.dp, Color.Gray.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
+                                )
+                            }
+                            if (isActive) {
+                                Text("✓", color = TallyColors.Navy, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
+            ) { Text("Done", color = TallyColors.OnPrimary) }
+        }
+    )
+}
+
+@Composable
 fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, Boolean) -> Unit) {
     var name by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("Indirect Expenses") }
@@ -980,5 +1093,73 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+fun ThemePickerDialog(
+    currentThemeId: String,
+    onSelect: (com.ledgerdesk.mobile.ui.LedgerTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose Theme (${LEDGER_THEMES.size} Themes)", fontWeight = FontWeight.Bold) },
+        text = {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(LEDGER_THEMES) { theme ->
+                    val isActive = theme.id == currentThemeId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (isActive) 2.dp else 1.dp,
+                                color = if (isActive) TallyColors.Navy else TallyColors.Line,
+                                shape = RoundedCornerShape(6.dp)
+                            )
+                            .background(
+                                if (isActive) TallyColors.IceSoft else TallyColors.SurfaceAlt,
+                                RoundedCornerShape(6.dp)
+                            )
+                            .clickable { onSelect(theme) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                            Text(theme.subtitle, fontSize = 11.sp, color = TallyColors.Muted)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(theme.navyDark, theme.navy, theme.gold, theme.white).forEach { swatch ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .background(swatch, RoundedCornerShape(3.dp))
+                                        .border(1.dp, Color.Gray.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
+                                )
+                            }
+                            if (isActive) {
+                                Text("✓", color = TallyColors.Navy, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
+            ) { Text("Done", color = TallyColors.OnPrimary) }
+        }
     )
 }
