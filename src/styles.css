@@ -1339,7 +1339,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   gap: 8px;
   width: max-content;
   padding: 0 10px;
-  animation: currency-marquee 55s linear infinite;
+  animation: currency-marquee 220s linear infinite;
 }
 .currency-slide-viewport:hover .currency-slide-track {
   animation-play-state: paused;

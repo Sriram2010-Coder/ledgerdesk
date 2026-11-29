@@ -11,9 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1396,7 +1398,20 @@ fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String) {
                 modifier = Modifier.padding(10.dp)
             )
         } else {
+            val listState = rememberLazyListState()
+            LaunchedEffect(nonBase.size) {
+                while (true) {
+                    kotlinx.coroutines.delay(50L)
+                    if (!listState.isScrollInProgress) {
+                        val moved = listState.scrollBy(1.2f)
+                        if (moved < 0.5f && nonBase.isNotEmpty()) {
+                            listState.scrollToItem(0)
+                        }
+                    }
+                }
+            }
             LazyRow(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
