@@ -127,7 +127,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     LaunchedEffect(Unit) {
         if (db.restoreFromStorageIfEmpty()) {
             snapshot = db.loadWorkspace()
-            toast("Restored company data from Storage!")
+            Toast.makeText(context, "Restored company data from Storage!", Toast.LENGTH_SHORT).show()
         }
         val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
         if (savedTheme == "custom") {
@@ -1034,7 +1034,8 @@ fun SyncScreen(
 
         HorizontalDivider(color = TallyColors.Line)
         Text("Device Storage Auto-Backup", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
-        val storageInfo = remember(statusText) { StorageBackupManager.getBackupInfo(context) }
+        val storageContext = LocalContext.current
+        val storageInfo = remember(statusText) { StorageBackupManager.getBackupInfo(storageContext) }
         Text(
             "Company data is automatically saved to ${storageInfo.locationLabel}" +
                 if (storageInfo.exists) " (${storageInfo.sizeBytes / 1024} KB)." else " (not yet saved).",
