@@ -268,7 +268,45 @@ function gatewayLeftPane(workspace, company, today, periodStart, periodEnd) {
     '<div class="gateway-companies-head">List of Selected Companies</div>' +
     '<table class="gateway-companies-table"><thead><tr><th>Name of Company</th><th class="numeric">Date of Last Entry</th></tr></thead><tbody>' + companyRows + '</tbody></table>' +
     '<div class="gateway-left-footer">' + footerInfo + '</div>' +
+    (company ? currencySlideHtml(workspace, true) : '') +
     '</section>';
+}
+
+function currencySlideHtml(workspace, compact = false) {
+  const company = workspace.activeCompany;
+  if (!company) return '';
+  const baseCode = company.currency || 'INR';
+  const nonBase = (workspace.currencies || []).filter((c) => !c.is_base && Number(c.exchange_rate_bp) > 0);
+  if (!nonBase.length) {
+    return '<div class="currency-slide-wrap"><div class="currency-slide-head"><span>LIVE WORLD CURRENCIES (AUTO)</span><span class="currency-live-dot">● Connecting...</span></div></div>';
+  }
+  const featuredOrder = ['USD', 'EUR', 'GBP', 'AED', 'JPY', 'SGD', 'AUD', 'CAD', 'SAR', 'CHF', 'CNY', 'KRW', 'THB', 'MYR', 'QAR', 'KWD'];
+  const sorted = [...nonBase].sort((a, b) => {
+    const ia = featuredOrder.indexOf(a.code);
+    const ib = featuredOrder.indexOf(b.code);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.code.localeCompare(b.code);
+  });
+  const slice = compact ? sorted.slice(0, 24) : sorted;
+  const makeCard = (c) => {
+    const rate = Number(c.exchange_rate_bp) / 10000;
+    const inv = rate > 0 ? (1 / rate) : 0;
+    return '<div class="currency-slide-card">' +
+      '<strong>' + escapeHtml(c.code) + ' (' + escapeHtml(c.symbol) + ')</strong>' +
+      '<span>1 ' + escapeHtml(c.code) + ' = ' + inv.toFixed(2) + ' ' + escapeHtml(baseCode) + '</span>' +
+      '<span>1 ' + escapeHtml(baseCode) + ' = ' + rate.toFixed(4) + ' ' + escapeHtml(c.code) + '</span>' +
+    '</div>';
+  };
+  const cardsHtml = slice.map(makeCard).join('');
+  const statusText = state.lastCurrencySync
+    ? '● Live Auto-Sync (' + nonBase.length + ' currencies)'
+    : '● Cached (' + nonBase.length + ' currencies)';
+  return '<div class="currency-slide-wrap">' +
+    '<div class="currency-slide-head"><span>LIVE WORLD CURRENCY SLIDE</span><span class="currency-live-dot">' + escapeHtml(statusText) + '</span></div>' +
+    '<div class="currency-slide-viewport"><div class="currency-slide-track">' + cardsHtml + cardsHtml + '</div></div>' +
+  '</div>';
 }
 
 function dashboard() {
@@ -303,6 +341,7 @@ function dashboard() {
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Utilities</div>' +
     tallyMenuItem('Banking', 'Y', 'data-view="bankingMenu"') +
+    tallyMenuItem('Live Currencies (Auto)', 'U', 'data-action="currencies"') +
     tallyMenuItem('Voucher Search', 'F', 'data-view="voucherSearch"', 'Ctrl+F') +
     tallyMenuItem('Mobile Sync & Guide', 'Z', 'data-action="sync-center"') +
     '<div class="tally-menu-divider"></div>' +
@@ -332,7 +371,6 @@ function createMasterMenu() {
     tallyMenuItem('Ledger', 'L', 'data-action="new-ledger"') +
     tallyMenuItem('Cost Centre', 'C', 'data-action="new-cost-centre"', 'Alt+F4') +
     tallyMenuItem('Budget', 'B', 'data-action="new-budget"', 'Alt+F5') +
-    tallyMenuItem('Currency', 'U', 'data-action="new-currency"') +
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Inventory Masters</div>' +
     tallyMenuItem('Stock Group', 'G', 'data-action="new-stock-group"') +
@@ -1138,20 +1176,19 @@ function currenciesPage() {
       const rateNum = Number(c.exchange_rate_bp) / 10000;
       const rateText = rateNum.toFixed(4);
       const inverseText = rateNum > 0 ? (1 / rateNum).toFixed(4) + ' ' + escapeHtml(baseCode) : '—';
-      const action = c.is_base
+      const badge = c.is_base
         ? '<span class="balance-ok">Base currency</span>'
-        : '<button class="row-action" data-action="edit-currency-rate" data-id="' + escapeHtml(c.id) + '">Edit</button>';
-      return '<tr><td><strong>' + escapeHtml(c.code) + '</strong></td><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.symbol) + '</td><td class="numeric">' + c.decimal_places + '</td><td class="numeric">' + escapeHtml(rateText) + '</td><td class="numeric">' + inverseText + '</td><td><div class="row-actions">' + action + '</div></td></tr>';
+        : '<span class="currency-live-dot">● Auto Live</span>';
+      return '<tr><td><strong>' + escapeHtml(c.code) + '</strong></td><td>' + escapeHtml(c.name) + '</td><td>' + escapeHtml(c.symbol) + '</td><td class="numeric">' + c.decimal_places + '</td><td class="numeric">' + escapeHtml(rateText) + '</td><td class="numeric">' + inverseText + '</td><td>' + badge + '</td></tr>';
     }).join('')
     : emptyRow(7, 'No currencies match your filter.');
-  const actions = '<button class="button button-quiet" data-action="sync-live-currencies">⟳ Sync Live Rates (Internet)</button><button class="button button-primary" data-action="new-currency">＋ Add currency</button>';
-  const syncBanner = state.lastCurrencySync
-    ? '<div class="form-note" style="margin-bottom:10px">Live rates synced from <strong>' + escapeHtml(state.lastCurrencySync.source) + '</strong> (' + escapeHtml(state.lastCurrencySync.count) + ' currencies, base ' + escapeHtml(state.lastCurrencySync.base) + ').</div>'
-    : '';
-  return heading('MULTI-CURRENCY & LIVE INTERNET RATES', 'Currencies (' + (state.workspace.currencies || []).length + ')', 'Live internet rates & manual symbol/value editing for ' + company.name, actions) +
-    syncBanner +
-    '<div style="margin-bottom:10px"><input id="currency-search" type="search" value="' + escapeHtml(state.currencyQuery || '') + '" placeholder="Filter currencies by code, name, or symbol (e.g. USD, $, Euro, AED)..." style="width:100%;max-width:420px;padding:6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink)"></div>' +
-    '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>CODE</th><th>NAME</th><th>SYMBOL</th><th class="numeric">DECIMALS</th><th class="numeric">1 ' + escapeHtml(baseCode) + ' =</th><th class="numeric">1 UNIT =</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
+  const statusPill = state.lastCurrencySync
+    ? '<span class="balance-ok">● Live Auto-Updated (' + escapeHtml(state.lastCurrencySync.source) + ')</span>'
+    : '<span class="currency-live-dot">● Auto-Syncing from Internet...</span>';
+  return heading('AUTOMATIC LIVE WORLD CURRENCIES', 'Currencies (' + (state.workspace.currencies || []).length + ')', 'Automatically updated up-to-date exchange rates for ' + company.name, statusPill) +
+    currencySlideHtml(state.workspace, false) +
+    '<div style="margin:10px 0"><input id="currency-search" type="search" value="' + escapeHtml(state.currencyQuery || '') + '" placeholder="Filter currencies by code, name, or symbol (e.g. USD, $, Euro, AED)..." style="width:100%;max-width:420px;padding:6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink)"></div>' +
+    '<section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>CODE</th><th>NAME</th><th>SYMBOL</th><th class="numeric">DECIMALS</th><th class="numeric">1 ' + escapeHtml(baseCode) + ' =</th><th class="numeric">1 UNIT =</th><th>STATUS</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
 }
 
 function stockGroupsPage() {
@@ -3447,8 +3484,24 @@ async function start() {
       if (statusRight) statusRight.textContent = 'SYNC: ' + syncInfo.addresses[0] + ':' + syncInfo.port + ' · LEDGERDESK 1.3.0';
     }
     render();
+    autoSyncCurrencies();
+    setInterval(() => autoSyncCurrencies(), 5 * 60 * 1000);
   } catch (error) {
     $('#view').innerHTML = '<section class=\"empty-state\"><div class=\"empty-mark\">!</div><h1>Could not open your workspace</h1><p>' + escapeHtml(error.message) + '</p></section>';
+  }
+}
+
+async function autoSyncCurrencies() {
+  if (!state.workspace?.activeCompany || !window.ledgerDesk?.syncLiveCurrencies) return;
+  try {
+    const res = await window.ledgerDesk.syncLiveCurrencies();
+    if (res && res.workspace) {
+      state.workspace = res.workspace;
+      state.lastCurrencySync = res;
+      if (state.view === 'overview' || state.view === 'currencies') render();
+    }
+  } catch (_e) {
+    // Silent background fallback if offline
   }
 }
 

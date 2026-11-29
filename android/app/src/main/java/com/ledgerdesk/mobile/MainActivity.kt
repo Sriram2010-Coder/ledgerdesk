@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,27 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
     var showCustomTheme by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
+    var currencySyncStatus by remember { mutableStateOf("● Connecting...") }
+
+    LaunchedEffect(snapshot.activeCompany?.id) {
+        val cid = snapshot.activeCompany?.id ?: return@LaunchedEffect
+        val base = snapshot.activeCompany?.currency ?: "INR"
+        while (true) {
+            runCatching {
+                val live = CurrencyRepository.fetchLiveRates(base)
+                val count = db.syncLiveCurrencies(cid, live.rates)
+                snapshot = db.loadWorkspace()
+                currencySyncStatus = "● Live ($count currencies)"
+            }.onFailure {
+                if (snapshot.currencies.size > 1) {
+                    currencySyncStatus = "● Cached (${snapshot.currencies.size})"
+                } else {
+                    currencySyncStatus = "● Offline"
+                }
+            }
+            kotlinx.coroutines.delay(5 * 60 * 1000L)
+        }
+    }
 
     LaunchedEffect(Unit) {
         val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
@@ -229,6 +251,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                     onCreateCompany = { showCreateCompany = true },
                     onCreateLedger = { showCreateLedger = true },
                     onOpenThemes = { showThemePicker = true },
+                    currencySyncStatus = currencySyncStatus,
                     onNavigate = { screen = it }
                 )
                 Screen.VOUCHER_ENTRY -> VoucherEntryScreen(
@@ -283,27 +306,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
                 Screen.RATIO_ANALYSIS -> RatioAnalysisScreen(snapshot)
                 Screen.CURRENCIES -> CurrenciesScreen(
                     snapshot = snapshot,
-                    onSyncLive = {
-                        val cid = snapshot.activeCompany?.id ?: return@CurrenciesScreen
-                        val base = snapshot.activeCompany?.currency ?: "INR"
-                        scope.launch {
-                            runCatching {
-                                toast("Fetching live rates...")
-                                val live = CurrencyRepository.fetchLiveRates(base)
-                                val count = db.syncLiveCurrencies(cid, live.rates)
-                                reload()
-                                toast("Synced $count currencies from ${live.source}!")
-                            }.onFailure { toast(it.message ?: "Sync failed") }
-                        }
-                    },
-                    onSaveManual = { existingId, code, name, symbol, decimals, rate ->
-                        val cid = snapshot.activeCompany?.id ?: return@CurrenciesScreen
-                        runCatching {
-                            db.saveManualCurrency(cid, existingId, code, name, symbol, decimals, rate)
-                            reload()
-                            toast("Currency saved!")
-                        }.onFailure { toast(it.message ?: "Error") }
-                    }
+                    statusLabel = currencySyncStatus
                 )
                 Screen.SYNC -> SyncScreen(
                     host = syncHost,
@@ -455,6 +458,7 @@ fun GatewayScreen(
     onCreateCompany: () -> Unit,
     onCreateLedger: () -> Unit,
     onOpenThemes: () -> Unit,
+    currencySyncStatus: String,
     onNavigate: (Screen) -> Unit
 ) {
     Column(
@@ -503,6 +507,9 @@ fun GatewayScreen(
         }
 
         // TallyPrime Centered Menu Box
+        if (snapshot.activeCompany != null) {
+            CurrencySlideStrip(snapshot = snapshot, statusLabel = currencySyncStatus)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1352,15 +1359,76 @@ fun PaletteRow(label: String, choices: List<Color>, selected: Color, onPick: (Co
 }
 
 @Composable
+fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String) {
+    val baseCode = snapshot.activeCompany?.currency ?: "INR"
+    val nonBase = remember(snapshot.currencies) {
+        val featured = listOf("USD", "EUR", "GBP", "AED", "JPY", "SGD", "AUD", "CAD", "SAR", "CHF", "CNY", "KRW", "THB", "MYR", "QAR", "KWD")
+        snapshot.currencies
+            .filter { !it.isBase && it.exchangeRateBp > 0L }
+            .sortedWith(compareBy({
+                val idx = featured.indexOf(it.code)
+                if (idx == -1) 999 else idx
+            }, { it.code }))
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
+            .background(TallyColors.SurfaceAlt, RoundedCornerShape(4.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TallyColors.Ice)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("LIVE WORLD CURRENCY SLIDE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
+            Text(statusLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Green)
+        }
+        if (nonBase.isEmpty()) {
+            Text(
+                "Fetching live world currency rates automatically...",
+                fontSize = 11.sp,
+                color = TallyColors.Muted,
+                modifier = Modifier.padding(10.dp)
+            )
+        } else {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(nonBase, key = { it.id }) { c ->
+                    val rate = c.exchangeRateBp / 10000.0
+                    val inv = if (rate > 0.0) 1.0 / rate else 0.0
+                    Column(
+                        modifier = Modifier
+                            .width(150.dp)
+                            .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
+                            .background(TallyColors.White, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("${c.code} (${c.symbol})", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = TallyColors.AccentInk)
+                        Text("1 ${c.code} = ${"%.2f".format(inv)} $baseCode", fontSize = 10.sp, color = TallyColors.Ink)
+                        Text("1 $baseCode = ${"%.4f".format(rate)} ${c.code}", fontSize = 10.sp, color = TallyColors.Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun CurrenciesScreen(
     snapshot: WorkspaceSnapshot,
-    onSyncLive: () -> Unit,
-    onSaveManual: (existingId: String?, code: String, name: String, symbol: String, decimals: Int, rate: Double) -> Unit
+    statusLabel: String
 ) {
     val baseCode = snapshot.activeCompany?.currency ?: "INR"
     var query by remember { mutableStateOf("") }
-    var editing by remember { mutableStateOf<CurrencyRow?>(null) }
-    var showAdd by remember { mutableStateOf(false) }
 
     val filtered = remember(snapshot.currencies, query) {
         val q = query.trim().lowercase()
@@ -1378,24 +1446,7 @@ fun CurrenciesScreen(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = onSyncLive,
-                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("⟳ Sync Live Rates", color = TallyColors.OnPrimary, fontSize = 12.sp)
-            }
-            OutlinedButton(
-                onClick = { showAdd = true },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("＋ Add Currency", fontSize = 12.sp)
-            }
-        }
+        CurrencySlideStrip(snapshot = snapshot, statusLabel = statusLabel)
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -1415,7 +1466,6 @@ fun CurrenciesScreen(
                         .fillMaxWidth()
                         .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
                         .background(TallyColors.SurfaceAlt, RoundedCornerShape(4.dp))
-                        .clickable { if (!c.isBase) editing = c }
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1429,79 +1479,14 @@ fun CurrenciesScreen(
                             color = TallyColors.Muted
                         )
                     }
-                    if (!c.isBase) {
-                        Text("Edit", color = TallyColors.AccentLink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
+                    Text(
+                        if (c.isBase) "Base" else "● Auto",
+                        color = TallyColors.Green,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }
-    }
-
-    if (showAdd || editing != null) {
-        val target = editing
-        var code by remember(target) { mutableStateOf(target?.code ?: "") }
-        var name by remember(target) { mutableStateOf(target?.name ?: "") }
-        var symbol by remember(target) { mutableStateOf(target?.symbol ?: "") }
-        var decimals by remember(target) { mutableStateOf((target?.decimalPlaces ?: 2).toString()) }
-        var rate by remember(target) {
-            mutableStateOf(if (target != null) "%.4f".format(target.exchangeRateBp / 10000.0) else "1.0000")
-        }
-
-        AlertDialog(
-            onDismissRequest = { showAdd = false; editing = null },
-            title = { Text(if (target != null) "Edit ${target.code}" else "Add Currency", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { code = it.uppercase().take(3) },
-                        label = { Text("ISO Code (3 letters, e.g. USD)") },
-                        enabled = target == null,
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Currency Name") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = symbol,
-                        onValueChange = { symbol = it.take(8) },
-                        label = { Text("Symbol (e.g. $, €, ₹)") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = decimals,
-                        onValueChange = { decimals = it.filter { ch -> ch.isDigit() }.take(1) },
-                        label = { Text("Decimals (0-4)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = rate,
-                        onValueChange = { rate = it },
-                        label = { Text("Value (1 $baseCode = X)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val dec = decimals.toIntOrNull() ?: 2
-                        val r = rate.toDoubleOrNull() ?: 0.0
-                        onSaveManual(target?.id, code, name, symbol, dec, r)
-                        showAdd = false
-                        editing = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
-                ) { Text("Save", color = TallyColors.OnPrimary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAdd = false; editing = null }) { Text("Cancel") }
-            }
-        )
     }
 }

@@ -1306,6 +1306,69 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   cursor: pointer;
 }
 
+/* Automatic Live Currency Slide */
+.currency-slide-wrap {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.currency-slide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  background: var(--ice);
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.currency-live-dot {
+  color: var(--green);
+  font-size: 10px;
+}
+.currency-slide-viewport {
+  overflow: hidden;
+  width: 100%;
+  padding: 8px 0;
+}
+.currency-slide-track {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+  padding: 0 10px;
+  animation: currency-marquee 55s linear infinite;
+}
+.currency-slide-viewport:hover .currency-slide-track {
+  animation-play-state: paused;
+}
+@keyframes currency-marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.currency-slide-card {
+  flex: 0 0 auto;
+  min-width: 155px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.currency-slide-card strong {
+  font-size: 11px;
+  color: var(--accent-ink);
+}
+.currency-slide-card span {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 @media print {
   body.printing-tax-invoice { height: auto; overflow: visible; background: #fff; }
   body.printing-tax-invoice .app-shell, body.printing-tax-invoice #toast { display: none !important; }
