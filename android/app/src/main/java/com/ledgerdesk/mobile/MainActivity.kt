@@ -15,8 +15,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,7 +44,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ledgerdesk.mobile.data.*
@@ -51,20 +54,25 @@ import com.ledgerdesk.mobile.ui.formatInr
 import com.ledgerdesk.mobile.ui.formatNetBalance
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
-enum class Screen(val title: String) {
-    GATEWAY("Gateway of LedgerDesk"),
-    VOUCHER_ENTRY("Accounting Voucher Creation"),
-    DAY_BOOK("Day Book"),
-    CHART_OF_ACCOUNTS("Chart of Accounts"),
-    TRIAL_BALANCE("Trial Balance"),
-    PROFIT_AND_LOSS("Profit & Loss A/c"),
+enum class AppTab(val label: String, val icon: String) {
+    HOME("Home", "🏠"),
+    VOUCHERS("Vouchers", "🧾"),
+    BOOKS("Books", "📒"),
+    REPORTS("Reports", "📊")
+}
+
+enum class SubPage(val title: String) {
+    NONE(""),
     BALANCE_SHEET("Balance Sheet"),
+    PROFIT_AND_LOSS("Profit & Loss A/c"),
+    TRIAL_BALANCE("Trial Balance"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
-    CURRENCIES("Currencies & Live Rates"),
-    SYNC("Desktop Sync & Interlink")
+    CURRENCIES("Live World Currencies"),
+    SYNC("Sync & Device Storage")
 }
 
 class MainActivity : ComponentActivity() {
@@ -102,7 +110,7 @@ class MainActivity : ComponentActivity() {
                     showSplash = false
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
-                    LedgerDeskMobileApp(db)
+                    LedgerDeskRootApp(db)
                     AnimatedVisibility(
                         visible = showSplash,
                         exit = fadeOut(animationSpec = tween(450)) + scaleOut(targetScale = 1.08f, animationSpec = tween(450))
@@ -116,44 +124,34 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
+fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ledgerdesk_prefs", Context.MODE_PRIVATE) }
+
     var snapshot by remember { mutableStateOf(db.loadWorkspace()) }
-    var screen by remember { mutableStateOf(Screen.GATEWAY) }
+    var activeTab by remember { mutableStateOf(AppTab.HOME) }
+    var subPage by remember { mutableStateOf(SubPage.NONE) }
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var showThemePicker by remember { mutableStateOf(false) }
     var showCustomTheme by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
     var currencySyncStatus by remember { mutableStateOf("● Connecting...") }
 
-    LaunchedEffect(snapshot.activeCompany?.id) {
-        val cid = snapshot.activeCompany?.id ?: return@LaunchedEffect
-        val base = snapshot.activeCompany?.currency ?: "INR"
-        while (true) {
-            runCatching {
-                val live = CurrencyRepository.fetchLiveRates(base)
-                val count = db.syncLiveCurrencies(cid, live.rates)
-                snapshot = db.loadWorkspace()
-                currencySyncStatus = "● Live ($count currencies)"
-            }.onFailure {
-                if (snapshot.currencies.size > 1) {
-                    currencySyncStatus = "● Cached (${snapshot.currencies.size})"
-                } else {
-                    currencySyncStatus = "● Offline"
-                }
-            }
-            kotlinx.coroutines.delay(5 * 60 * 1000L)
-        }
+    fun reload() {
+        snapshot = db.loadWorkspace()
+    }
+
+    fun toast(msg: String) {
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
     LaunchedEffect(Unit) {
         if (db.restoreFromStorageIfEmpty()) {
             snapshot = db.loadWorkspace()
-            Toast.makeText(context, "Restored company data from Storage!", Toast.LENGTH_SHORT).show()
+            toast("Restored company data from Storage!")
         }
         val savedTheme = prefs.getString("theme_id", "tally-prime-blue") ?: "tally-prime-blue"
         if (savedTheme == "custom") {
@@ -169,19 +167,26 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
         }
     }
 
-    fun reload() {
-        snapshot = db.loadWorkspace()
-    }
-
-    fun toast(msg: String) {
-        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    LaunchedEffect(snapshot.activeCompany?.id) {
+        val cid = snapshot.activeCompany?.id ?: return@LaunchedEffect
+        val base = snapshot.activeCompany?.currency ?: "INR"
+        while (true) {
+            runCatching {
+                val live = CurrencyRepository.fetchLiveRates(base)
+                val count = db.syncLiveCurrencies(cid, live.rates)
+                snapshot = db.loadWorkspace()
+                currencySyncStatus = "● Live ($count)"
+            }.onFailure {
+                currencySyncStatus = if (snapshot.currencies.size > 1) "● Cached (${snapshot.currencies.size})" else "● Offline"
+            }
+            kotlinx.coroutines.delay(5 * 60 * 1000L)
+        }
     }
 
     val importSqliteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.readBytes()
-                    ?: error("Could not read file")
+                val bytes = context.contentResolver.openInputStream(uri)?.readBytes() ?: error("Could not read file")
                 db.replaceDatabaseBytes(bytes)
                 reload()
                 toast("Imported LedgerDesk database!")
@@ -199,220 +204,267 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(TallyColors.White)
-    ) {
-        // Top Modern Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(TallyColors.NavyDark, TallyColors.Navy)
-                    )
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
+    Scaffold(
+        containerColor = TallyColors.White,
+        topBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier
-                        .size(30.dp)
-                        .background(TallyColors.Gold, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .background(Brush.horizontalGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                }
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                        Text(
-                            "PRIME",
-                            color = TallyColors.Gold,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(TallyColors.Gold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                        }
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                Text(
+                                    "PRIME",
+                                    color = TallyColors.Gold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color.White.copy(alpha = 0.16f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                snapshot.activeCompany?.name ?: "Tap + to create company",
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.15f))
+                            .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                            .clickable { showSettings = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("⚙", color = TallyColors.OnPrimary, fontSize = 19.sp)
+                    }
+                }
+
+                if (subPage != SubPage.NONE) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(TallyColors.IceSoft)
+                            .clickable { subPage = SubPage.NONE }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("←", color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Text(subPage.title, color = TallyColors.AccentInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        Text(
+                            "Back",
+                            color = TallyColors.AccentLink,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(TallyColors.Ice)
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                    Text(
-                        snapshot.activeCompany?.name ?: "No Company Selected",
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 11.sp
-                    )
+                    HorizontalDivider(color = TallyColors.Line)
                 }
             }
+        },
+        bottomBar = {
+            // Floating Pill Bottom Navigation
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
-                    .clickable { showSettings = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("⚙", color = TallyColors.OnPrimary, fontSize = 18.sp)
-            }
-        }
-
-        // Clean Breadcrumb Sub-Header
-        if (screen != Screen.GATEWAY) {
-            Row(
-                modifier = Modifier
                     .fillMaxWidth()
-                    .background(TallyColors.IceSoft)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .background(TallyColors.White)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.clickable { screen = Screen.GATEWAY }
-                ) {
-                    Text(
-                        "←",
-                        color = TallyColors.AccentLink,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp
-                    )
-                    Text(screen.title, color = TallyColors.AccentInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-                Text(
-                    "Home",
-                    color = TallyColors.AccentLink,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(TallyColors.Ice)
-                        .clickable { screen = Screen.GATEWAY }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                )
-            }
-            HorizontalDivider(color = TallyColors.Line)
-        }
-
-        // Main Screen Content
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (screen) {
-                Screen.GATEWAY -> GatewayScreen(
-                    snapshot = snapshot,
-                    onSelectCompany = { id -> db.setActiveCompany(id); reload() },
-                    onCreateCompany = { showCreateCompany = true },
-                    onCreateLedger = { showCreateLedger = true },
-                    onOpenThemes = { showThemePicker = true },
-                    currencySyncStatus = currencySyncStatus,
-                    onNavigate = { screen = it }
-                )
-                Screen.VOUCHER_ENTRY -> VoucherEntryScreen(
-                    snapshot = snapshot,
-                    onSave = { type, date, narration, lines, pushToDesktop ->
-                        val cid = snapshot.activeCompany?.id ?: return@VoucherEntryScreen
-                        runCatching {
-                            db.createVoucher(cid, type, date, narration, lines)
-                            reload()
-                            if (pushToDesktop) {
-                                scope.launch {
-                                    runCatching {
-                                        SyncClient.pushVoucher(syncHost, cid, type, date, narration, lines)
-                                        toast("Saved locally & synced to Desktop!")
-                                    }.onFailure {
-                                        toast("Saved locally (Desktop sync failed: ${it.message})")
-                                    }
+                        .fillMaxWidth()
+                        .shadow(8.dp, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(22.dp))
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AppTab.entries.forEach { tab ->
+                        val selected = subPage == SubPage.NONE && activeTab == tab
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) TallyColors.Navy else Color.Transparent)
+                                .clickable {
+                                    subPage = SubPage.NONE
+                                    activeTab = tab
                                 }
-                            } else {
-                                toast("Voucher posted!")
-                            }
-                        }.onFailure { toast(it.message ?: "Error") }
-                    },
-                    onBack = { screen = Screen.GATEWAY }
-                )
-                Screen.DAY_BOOK -> DayBookScreen(snapshot.recentVouchers)
-                Screen.CHART_OF_ACCOUNTS -> ChartOfAccountsScreen(snapshot.ledgers, snapshot.trialBalance) {
-                    showCreateLedger = true
-                }
-                Screen.TRIAL_BALANCE -> TrialBalanceScreen(snapshot)
-                Screen.PROFIT_AND_LOSS -> TAccountScreen(
-                    leftTitle = "Expenses (Dr)",
-                    rightTitle = "Income (Cr)",
-                    leftRows = snapshot.expenseRows,
-                    rightRows = snapshot.incomeRows,
-                    leftTotal = snapshot.expenseTotalMinor,
-                    rightTotal = snapshot.incomeTotalMinor,
-                    summaryLabel = "Net Profit / (Loss)",
-                    summaryValue = snapshot.netProfitMinor
-                )
-                Screen.BALANCE_SHEET -> TAccountScreen(
-                    leftTitle = "Liabilities",
-                    rightTitle = "Assets",
-                    leftRows = snapshot.liabilityRows,
-                    rightRows = snapshot.assetRows,
-                    leftTotal = snapshot.liabilityTotalMinor,
-                    rightTotal = snapshot.assetTotalMinor,
-                    summaryLabel = "Difference",
-                    summaryValue = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
-                )
-                Screen.STOCK_SUMMARY -> StockSummaryScreen(snapshot.stockSummary)
-                Screen.RATIO_ANALYSIS -> RatioAnalysisScreen(snapshot)
-                Screen.CURRENCIES -> CurrenciesScreen(
-                    snapshot = snapshot,
-                    statusLabel = currencySyncStatus
-                )
-                Screen.SYNC -> SyncScreen(
-                    host = syncHost,
-                    onHostChange = {
-                        syncHost = it
-                        prefs.edit().putString("sync_host", it).apply()
-                    },
-                    onPullFromDesktop = {
-                        scope.launch {
-                            runCatching {
-                                val bytes = SyncClient.pullDatabase(syncHost)
-                                db.replaceDatabaseBytes(bytes)
-                                reload()
-                                toast("Synced full database from Desktop!")
-                                screen = Screen.GATEWAY
-                            }.onFailure { toast(it.message ?: "Sync failed") }
-                        }
-                    },
-                    onImportSqlite = { importSqliteLauncher.launch(arrayOf("*/*")) },
-                    onExportSqlite = { exportSqliteLauncher.launch("LedgerDesk-Backup.sqlite") },
-                    onSaveToStorage = {
-                        val ok = db.autoBackupToStorage()
-                        toast(if (ok) "Saved to Documents/LedgerDesk/ledgerdesk.sqlite!" else "Storage backup failed")
-                    },
-                    onRestoreFromStorage = {
-                        val bytes = StorageBackupManager.restoreFromSharedStorage(context)
-                        if (bytes != null && bytes.size >= 100) {
-                            db.replaceDatabaseBytes(bytes)
-                            reload()
-                            toast("Restored company data from Storage!")
-                        } else {
-                            toast("No backup found in Documents/LedgerDesk/")
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(tab.icon, fontSize = 15.sp)
+                            Text(
+                                tab.label,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                color = if (selected) TallyColors.OnPrimary else TallyColors.Muted,
+                                maxLines = 1
+                            )
                         }
                     }
-                )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (subPage == SubPage.NONE && (activeTab == AppTab.HOME || activeTab == AppTab.BOOKS) && snapshot.activeCompany != null) {
+                FloatingActionButton(
+                    onClick = { activeTab = AppTab.VOUCHERS },
+                    containerColor = TallyColors.Gold,
+                    contentColor = Color(0xFF152847),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("＋", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
-
-        // Modern Bottom Navigation Bar
-        HorizontalDivider(color = TallyColors.Line)
-        Row(
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(TallyColors.SurfaceAlt)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxSize()
+                .padding(innerPadding)
         ) {
-            QuickKeyButton("🏠", "Gateway", screen == Screen.GATEWAY, Modifier.weight(1f)) { screen = Screen.GATEWAY }
-            QuickKeyButton("🧾", "Vouchers", screen == Screen.VOUCHER_ENTRY, Modifier.weight(1f)) { screen = Screen.VOUCHER_ENTRY }
-            QuickKeyButton("📒", "Day Book", screen == Screen.DAY_BOOK, Modifier.weight(1f)) { screen = Screen.DAY_BOOK }
-            QuickKeyButton("📊", "Bal Sheet", screen == Screen.BALANCE_SHEET, Modifier.weight(1f)) { screen = Screen.BALANCE_SHEET }
+            if (subPage != SubPage.NONE) {
+                when (subPage) {
+                    SubPage.BALANCE_SHEET -> StatementDetailScreen(
+                        tabA = "Assets",
+                        tabB = "Liabilities",
+                        rowsA = snapshot.assetRows,
+                        rowsB = snapshot.liabilityRows,
+                        totalA = snapshot.assetTotalMinor,
+                        totalB = snapshot.liabilityTotalMinor,
+                        summaryLabel = "Balance Difference",
+                        summaryValue = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
+                    )
+                    SubPage.PROFIT_AND_LOSS -> StatementDetailScreen(
+                        tabA = "Income",
+                        tabB = "Expenses",
+                        rowsA = snapshot.incomeRows,
+                        rowsB = snapshot.expenseRows,
+                        totalA = snapshot.incomeTotalMinor,
+                        totalB = snapshot.expenseTotalMinor,
+                        summaryLabel = "Net Profit / (Loss)",
+                        summaryValue = snapshot.netProfitMinor
+                    )
+                    SubPage.TRIAL_BALANCE -> TrialBalanceDetailScreen(snapshot)
+                    SubPage.STOCK_SUMMARY -> StockDetailScreen(snapshot.stockSummary)
+                    SubPage.RATIO_ANALYSIS -> RatiosDetailScreen(snapshot)
+                    SubPage.CURRENCIES -> CurrenciesDetailScreen(snapshot, currencySyncStatus)
+                    SubPage.SYNC -> SyncAndStorageScreen(
+                        host = syncHost,
+                        onHostChange = {
+                            syncHost = it
+                            prefs.edit().putString("sync_host", it).apply()
+                        },
+                        onPullFromDesktop = {
+                            scope.launch {
+                                runCatching {
+                                    val bytes = SyncClient.pullDatabase(syncHost)
+                                    db.replaceDatabaseBytes(bytes)
+                                    reload()
+                                    toast("Synced database from Desktop!")
+                                    subPage = SubPage.NONE
+                                    activeTab = AppTab.HOME
+                                }.onFailure { toast(it.message ?: "Sync failed") }
+                            }
+                        },
+                        onImportSqlite = { importSqliteLauncher.launch(arrayOf("*/*")) },
+                        onExportSqlite = { exportSqliteLauncher.launch("LedgerDesk-Backup.sqlite") },
+                        onSaveToStorage = {
+                            val ok = db.autoBackupToStorage()
+                            toast(if (ok) "Saved to Documents/LedgerDesk/ledgerdesk.sqlite!" else "Storage backup failed")
+                        },
+                        onRestoreFromStorage = {
+                            val bytes = StorageBackupManager.restoreFromSharedStorage(context)
+                            if (bytes != null && bytes.size >= 100) {
+                                db.replaceDatabaseBytes(bytes)
+                                reload()
+                                toast("Restored company data from Storage!")
+                            } else {
+                                toast("No backup found in Documents/LedgerDesk/")
+                            }
+                        }
+                    )
+                    SubPage.NONE -> Unit
+                }
+            } else {
+                when (activeTab) {
+                    AppTab.HOME -> HomeDashboardScreen(
+                        snapshot = snapshot,
+                        currencySyncStatus = currencySyncStatus,
+                        onSelectCompany = { id ->
+                            db.setActiveCompany(id)
+                            reload()
+                        },
+                        onCreateCompany = { showCreateCompany = true },
+                        onCreateLedger = { showCreateLedger = true },
+                        onOpenTab = { activeTab = it },
+                        onOpenSubPage = { subPage = it }
+                    )
+                    AppTab.VOUCHERS -> VoucherComposerScreen(
+                        snapshot = snapshot,
+                        onSave = { type, date, narration, lines, pushToDesktop ->
+                            val cid = snapshot.activeCompany?.id ?: return@VoucherComposerScreen
+                            runCatching {
+                                db.createVoucher(cid, type, date, narration, lines)
+                                reload()
+                                if (pushToDesktop) {
+                                    scope.launch {
+                                        runCatching {
+                                            SyncClient.pushVoucher(syncHost, cid, type, date, narration, lines)
+                                            toast("Saved & synced to Desktop!")
+                                        }.onFailure {
+                                            toast("Saved locally (Desktop sync failed: ${it.message})")
+                                        }
+                                    }
+                                } else {
+                                    toast("Voucher posted!")
+                                }
+                            }.onFailure { toast(it.message ?: "Error") }
+                        }
+                    )
+                    AppTab.BOOKS -> BooksHubScreen(
+                        snapshot = snapshot,
+                        onCreateLedger = { showCreateLedger = true }
+                    )
+                    AppTab.REPORTS -> ReportsHubScreen(
+                        snapshot = snapshot,
+                        onOpenSubPage = { subPage = it }
+                    )
+                }
+            }
         }
     }
 
@@ -451,7 +503,7 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
         SettingsDialog(
             onOpenSync = {
                 showSettings = false
-                screen = Screen.SYNC
+                subPage = SubPage.SYNC
             },
             onOpenThemes = {
                 showSettings = false
@@ -505,103 +557,85 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
 }
 
 @Composable
-fun QuickKeyButton(icon: String, label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (active) TallyColors.Navy else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(icon, fontSize = 14.sp)
-        Text(
-            label,
-            color = if (active) TallyColors.OnPrimary else TallyColors.Muted,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 10.sp,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-fun GatewayScreen(
+fun HomeDashboardScreen(
     snapshot: WorkspaceSnapshot,
+    currencySyncStatus: String,
     onSelectCompany: (String) -> Unit,
     onCreateCompany: () -> Unit,
     onCreateLedger: () -> Unit,
-    onOpenThemes: () -> Unit,
-    currencySyncStatus: String,
-    onNavigate: (Screen) -> Unit
+    onOpenTab: (AppTab) -> Unit,
+    onOpenSubPage: (SubPage) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         val company = snapshot.activeCompany
         if (company == null) {
-            // Gorgeous Onboarding Hero Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("WELCOME TO LEDGERDESK", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
-                Text("Set Up Your Accounting Workspace", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
-                Text("Create a local company on your phone or pull your existing company from LedgerDesk Desktop.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
-                Spacer(Modifier.height(4.dp))
+                Text("Modern Business Accounting", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+                Text("Create a company workspace on your phone or sync directly from your Desktop.", fontSize = 13.sp, color = Color.White.copy(alpha = 0.84f))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = onCreateCompany,
                         colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Gold),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) { Text("＋ Create Company", color = Color(0xFF152847), fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                     OutlinedButton(
-                        onClick = { onNavigate(Screen.SYNC) },
-                        shape = RoundedCornerShape(10.dp),
+                        onClick = { onOpenSubPage(SubPage.SYNC) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) { Text("Sync Desktop", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
             }
         } else {
-            // Gorgeous Hero Company & KPI Card
+            // Hero Financial Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("ACTIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
-                        Text(company.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+                        Text("NET PROFIT / (LOSS)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.72f))
+                        Text(formatInr(snapshot.netProfitMinor), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
                     }
                     Text(
                         LocalDate.now().toString(),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TallyColors.OnPrimary,
+                        color = TallyColors.Gold,
                         modifier = Modifier
-                            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    HeroKpiPill("Ledgers", "${snapshot.ledgers.size}", Modifier.weight(1f))
-                    HeroKpiPill("Vouchers", "${snapshot.recentVouchers.size}", Modifier.weight(1f))
-                    HeroKpiPill("Net Profit", formatInr(snapshot.netProfitMinor), Modifier.weight(1.3f))
+                    GlassMetricPill("Total Debits", formatInr(snapshot.totalDebitsMinor), Modifier.weight(1f))
+                    GlassMetricPill("Total Credits", formatInr(snapshot.totalCreditsMinor), Modifier.weight(1f))
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    GlassMetricPill("Ledgers", "${snapshot.ledgers.size}", Modifier.weight(1f))
+                    GlassMetricPill("Vouchers", "${snapshot.recentVouchers.size}", Modifier.weight(1f))
+                    GlassMetricPill("Stock Items", "${snapshot.stockSummary.size}", Modifier.weight(1f))
                 }
 
                 if (snapshot.companies.size > 1) {
@@ -614,7 +648,7 @@ fun GatewayScreen(
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 color = if (active) Color(0xFF152847) else TallyColors.OnPrimary,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(if (active) TallyColors.Gold else Color.White.copy(alpha = 0.16f))
                                     .clickable { onSelectCompany(c.id) }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -624,291 +658,278 @@ fun GatewayScreen(
                 }
             }
 
-            // Live World Currency Slide
-            CurrencySlideStrip(snapshot = snapshot, statusLabel = currencySyncStatus)
+            // Live Currency Ticker Slide
+            CurrencySlideStrip(snapshot = snapshot, statusLabel = currencySyncStatus, onClick = { onOpenSubPage(SubPage.CURRENCIES) })
 
-            // Quick Actions
+            // Quick Action Pills
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(
+                QuickActionPill("🧾", "Voucher", Modifier.weight(1f)) { onOpenTab(AppTab.VOUCHERS) }
+                QuickActionPill("✍️", "Ledger", Modifier.weight(1f), onCreateLedger)
+                QuickActionPill("🏢", "Company", Modifier.weight(1f), onCreateCompany)
+                QuickActionPill("💱", "Rates", Modifier.weight(1f)) { onOpenSubPage(SubPage.CURRENCIES) }
+            }
+
+            // Recent Activity Feed
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("RECENT ACTIVITY", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Muted)
+                Text(
+                    "See all →",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TallyColors.AccentLink,
+                    modifier = Modifier.clickable { onOpenTab(AppTab.BOOKS) }
+                )
+            }
+
+            if (snapshot.recentVouchers.isEmpty()) {
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(TallyColors.Navy)
-                        .clickable { onNavigate(Screen.VOUCHER_ENTRY) }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("＋", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
-                    Column {
-                        Text("New Voucher", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.OnPrimary)
-                        Text("F4–F9 Entry", fontSize = 10.sp, color = Color.White.copy(alpha = 0.78f))
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
                         .background(TallyColors.SurfaceAlt)
-                        .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
-                        .clickable { onNavigate(Screen.DAY_BOOK) }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("📒", fontSize = 17.sp)
-                    Column {
-                        Text("Day Book", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
-                        Text("All Entries", fontSize = 10.sp, color = TallyColors.Muted)
+                    Text("No transactions yet", fontWeight = FontWeight.Bold, color = TallyColors.Ink, fontSize = 14.sp)
+                    Text("Tap ＋ below to record your first voucher.", fontSize = 12.sp, color = TallyColors.Muted)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    snapshot.recentVouchers.take(4).forEach { v ->
+                        VoucherTimelineCard(v)
                     }
                 }
-            }
-
-            // Masters & Currencies Grid
-            Text("MASTERS & LIVE RATES", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ModernTileCard("🏢", "New Company", "Create workspace", Modifier.weight(1f), onCreateCompany)
-                ModernTileCard("✍️", "New Ledger", "Add account", Modifier.weight(1f), onCreateLedger)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ModernTileCard("📚", "Accounts", "${snapshot.ledgers.size} ledgers", Modifier.weight(1f)) { onNavigate(Screen.CHART_OF_ACCOUNTS) }
-                ModernTileCard("💱", "Currencies", "160+ auto rates", Modifier.weight(1f)) { onNavigate(Screen.CURRENCIES) }
-            }
-
-            // Financial Reports Grid
-            Text("FINANCIAL REPORTS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ModernTileCard("⚖️", "Balance Sheet", "Assets & Liab.", Modifier.weight(1f)) { onNavigate(Screen.BALANCE_SHEET) }
-                ModernTileCard("📈", "Profit & Loss", "Income & Exp.", Modifier.weight(1f)) { onNavigate(Screen.PROFIT_AND_LOSS) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ModernTileCard("🧮", "Trial Balance", "Dr / Cr totals", Modifier.weight(1f)) { onNavigate(Screen.TRIAL_BALANCE) }
-                ModernTileCard("📦", "Stock Summary", "${snapshot.stockSummary.size} items", Modifier.weight(1f)) { onNavigate(Screen.STOCK_SUMMARY) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                ModernTileCard("🎯", "Ratio Analysis", "Key KPIs", Modifier.weight(1f)) { onNavigate(Screen.RATIO_ANALYSIS) }
-                ModernTileCard("🔄", "Desktop Sync", "Wi-Fi & Storage", Modifier.weight(1f)) { onNavigate(Screen.SYNC) }
             }
         }
     }
 }
 
 @Composable
-fun HeroKpiPill(label: String, value: String, modifier: Modifier = Modifier) {
+fun GlassMetricPill(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.13f))
             .padding(horizontal = 10.dp, vertical = 8.dp)
     ) {
-        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = 0.78f), fontWeight = FontWeight.SemiBold)
-        Text(value, fontSize = 12.sp, color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = 0.76f), fontWeight = FontWeight.SemiBold)
+        Text(value, fontSize = 12.sp, color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-fun ModernTileCard(
-    icon: String,
-    title: String,
-    subtitle: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Row(
+fun QuickActionPill(icon: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(TallyColors.SurfaceAlt)
-            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(TallyColors.IceSoft),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(icon, fontSize = 16.sp)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TallyColors.Ink, maxLines = 1)
-            Text(subtitle, fontSize = 10.sp, color = TallyColors.Muted, maxLines = 1)
-        }
+        Text(icon, fontSize = 18.sp)
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TallyColors.Ink, maxLines = 1)
     }
 }
 
 @Composable
-fun MenuSectionHeader(title: String) {
-    Text(
-        title,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.ExtraBold,
-        color = TallyColors.Muted,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
-    )
-}
-
-@Composable
-fun GatewayMenuItem(label: String, hotkey: String, onClick: () -> Unit) {
+fun VoucherTimelineCard(v: VoucherSummary) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(16.dp))
+            .background(TallyColors.SurfaceAlt)
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = TallyColors.Ink)
-        Text(hotkey, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentLink)
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(TallyColors.voucherColor(v.type).copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                v.type.take(2).uppercase(),
+                color = TallyColors.voucherColor(v.type),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 12.sp
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                v.narration.ifBlank { "${v.type} ${v.voucherCode}" },
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = TallyColors.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text("${v.type} · ${v.voucherCode} · ${v.date}", fontSize = 11.sp, color = TallyColors.Muted)
+        }
+        Text(formatInr(v.totalMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
     }
-    HorizontalDivider(color = TallyColors.Line)
 }
 
 @Composable
-fun VoucherEntryScreen(
+fun VoucherComposerScreen(
     snapshot: WorkspaceSnapshot,
-    onSave: (String, String, String, List<Triple<String, Long, Long>>, Boolean) -> Unit,
-    onBack: () -> Unit
+    onSave: (type: String, date: String, narration: String, lines: List<Triple<String, Long, Long>>, pushToDesktop: Boolean) -> Unit
 ) {
-    val types = listOf("Payment", "Receipt", "Contra", "Journal", "Sales", "Purchase")
+    val ledgers = snapshot.ledgers
+    if (snapshot.activeCompany == null || ledgers.size < 2) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text("Create a company with at least 2 ledgers first.", color = TallyColors.Muted)
+        }
+        return
+    }
+
+    val types = listOf("Payment", "Receipt", "Sales", "Purchase", "Contra", "Journal")
     var type by remember { mutableStateOf("Payment") }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     var narration by remember { mutableStateOf("") }
-    var pushToDesktop by remember { mutableStateOf(false) }
-
-    val ledgers = snapshot.ledgers
-    var debitLedgerId by remember { mutableStateOf(ledgers.firstOrNull()?.id ?: "") }
-    var creditLedgerId by remember { mutableStateOf(ledgers.getOrNull(1)?.id ?: ledgers.firstOrNull()?.id ?: "") }
+    var debitLedger by remember { mutableStateOf(ledgers.first()) }
+    var creditLedger by remember { mutableStateOf(ledgers.getOrElse(1) { ledgers.first() }) }
     var amountText by remember { mutableStateOf("") }
+    var pushToDesktop by remember { mutableStateOf(true) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                type,
-                color = TallyColors.White,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .background(TallyColors.voucherColor(type), RoundedCornerShape(2.dp))
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            )
-            OutlinedTextField(
-                value = date,
-                onValueChange = { date = it },
-                label = { Text("Date (YYYY-MM-DD)") },
-                singleLine = true,
-                modifier = Modifier.width(170.dp)
-            )
-        }
-
-        // Quick Voucher Type Switcher (F4–F9)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            types.forEach { t ->
+        // Type Chip Carousel
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(types) { t ->
                 val selected = t == type
                 Text(
-                    t.take(3),
-                    fontSize = 10.sp,
+                    t,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (selected) TallyColors.AccentInk else TallyColors.Muted,
-                    textAlign = TextAlign.Center,
+                    color = if (selected) Color.White else TallyColors.Ink,
                     modifier = Modifier
-                        .weight(1f)
-                        .background(if (selected) TallyColors.Gold else TallyColors.IceSoft)
-                        .border(1.dp, TallyColors.Line)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) TallyColors.voucherColor(t) else TallyColors.SurfaceAlt)
+                        .border(1.dp, if (selected) TallyColors.voucherColor(t) else TallyColors.Line, RoundedCornerShape(12.dp))
                         .clickable { type = t }
-                        .padding(vertical = 6.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
                 )
             }
         }
 
-        LedgerDropdown("Debit Ledger (Dr)", ledgers, debitLedgerId) { debitLedgerId = it }
-        LedgerDropdown("Credit Ledger (Cr)", ledgers, creditLedgerId) { creditLedgerId = it }
-
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = { amountText = it },
-            label = { Text("Amount (₹)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = narration,
-            onValueChange = { narration = it },
-            label = { Text("Narration") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = pushToDesktop, onCheckedChange = { pushToDesktop = it })
-            Text("Also push to LedgerDesk Desktop over Wi-Fi", fontSize = 12.sp)
+        // Details Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(TallyColors.SurfaceAlt)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedTextField(
+                value = date,
+                onValueChange = { date = it },
+                label = { Text("Voucher Date (YYYY-MM-DD)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            LedgerSelectorCard("DEBIT (DR)", TallyColors.Green, ledgers, debitLedger) { debitLedger = it }
+            LedgerSelectorCard("CREDIT (CR)", TallyColors.Red, ledgers, creditLedger) { creditLedger = it }
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it },
+                label = { Text("Amount (₹)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = narration,
+                onValueChange = { narration = it },
+                label = { Text("Narration / Notes") },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = {
-                    val minor = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
-                    onSave(
-                        type,
-                        date,
-                        narration,
-                        listOf(Triple(debitLedgerId, minor, 0L), Triple(creditLedgerId, 0L, minor)),
-                        pushToDesktop
-                    )
-                    amountText = ""
-                    narration = ""
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Accept (Post)", fontWeight = FontWeight.Bold)
-            }
-            OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
-                Text("Back")
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Checkbox(checked = pushToDesktop, onCheckedChange = { pushToDesktop = it })
+            Text("Also sync to Desktop over Wi-Fi / USB", fontSize = 12.sp, color = TallyColors.Ink)
+        }
+
+        Button(
+            onClick = {
+                val minor = ((amountText.toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+                onSave(
+                    type,
+                    date,
+                    narration,
+                    listOf(Triple(debitLedger.id, minor, 0L), Triple(creditLedger.id, 0L, minor)),
+                    pushToDesktop
+                )
+                amountText = ""
+                narration = ""
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            Text("Post $type Voucher", color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
         }
     }
 }
 
 @Composable
-fun LedgerDropdown(label: String, ledgers: List<Ledger>, selectedId: String, onSelect: (String) -> Unit) {
+fun LedgerSelectorCard(
+    badge: String,
+    badgeColor: Color,
+    ledgers: List<Ledger>,
+    selected: Ledger,
+    onSelect: (Ledger) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
-    val selectedName = ledgers.find { it.id == selectedId }?.name ?: "Choose Ledger"
-    Box(modifier = Modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            modifier = Modifier.fillMaxWidth().clickable { expanded = true },
-            enabled = false,
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = TallyColors.Ink,
-                disabledBorderColor = TallyColors.Line,
-                disabledLabelColor = TallyColors.AccentInk
-            )
-        )
-        Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(TallyColors.White)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
+                .clickable { expanded = true }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    badge,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(badgeColor)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+                Column {
+                    Text(selected.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                    Text(selected.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                }
+            }
+            Text("▼", fontSize = 11.sp, color = TallyColors.Muted)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             ledgers.forEach { ledger ->
                 DropdownMenuItem(
                     text = { Text("${ledger.name} (${ledger.groupName})") },
-                    onClick = { onSelect(ledger.id); expanded = false }
+                    onClick = { onSelect(ledger); expanded = false }
                 )
             }
         }
@@ -916,57 +937,87 @@ fun LedgerDropdown(label: String, ledgers: List<Ledger>, selectedId: String, onS
 }
 
 @Composable
-fun DayBookScreen(vouchers: List<VoucherSummary>) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(8.dp)) {
-                Text("DATE", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("NO.", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("TYPE", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("AMOUNT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.End)
-            }
-        }
-        items(vouchers) { v ->
-            Row(
-                Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(v.date, Modifier.weight(1f), fontSize = 11.sp)
-                Text(v.voucherCode, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 11.sp, color = TallyColors.AccentInk)
-                Text(v.type, Modifier.weight(1f), fontSize = 11.sp)
-                Text(formatInr(v.totalMinor), Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-            }
-        }
-    }
-}
+fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
+    var tabIndex by remember { mutableStateOf(0) }
+    var search by remember { mutableStateOf("") }
 
-@Composable
-fun ChartOfAccountsScreen(ledgers: List<Ledger>, tb: List<TrialBalanceRow>, onCreateLedger: () -> Unit) {
-    val balMap = tb.associateBy { it.id }
-    val grouped = ledgers.groupBy { it.groupName }.toSortedMap()
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${ledgers.size} ledgers across ${grouped.size} groups", fontSize = 11.sp, color = TallyColors.Muted)
-            Button(onClick = onCreateLedger, colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)) {
-                Text("+ Create Ledger", fontSize = 11.sp)
-            }
-        }
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
-            grouped.forEach { (group, items) ->
-                item {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Segmented Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(TallyColors.IceSoft)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                .padding(4.dp)
+        ) {
+            listOf("Day Book (${snapshot.recentVouchers.size})", "Accounts (${snapshot.ledgers.size})").forEachIndexed { idx, label ->
+                val active = tabIndex == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) TallyColors.Navy else Color.Transparent)
+                        .clickable { tabIndex = idx }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        "$group (${items.size})",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.sp,
-                        color = TallyColors.AccentInk,
-                        modifier = Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(6.dp)
+                        label,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) TallyColors.OnPrimary else TallyColors.Muted
                     )
                 }
-                items(items) { ledger ->
-                    val net = balMap[ledger.id]?.netMinor ?: 0L
-                    Row(Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp)) {
-                        Text("↳ ${ledger.name}", Modifier.weight(1f), fontSize = 12.sp)
-                        Text(formatNetBalance(net), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        if (tabIndex == 0) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(snapshot.recentVouchers) { v -> VoucherTimelineCard(v) }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Search ledgers...") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = onCreateLedger,
+                    colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("＋ Add", color = TallyColors.OnPrimary) }
+            }
+            val balanceById = snapshot.trialBalance.associateBy { it.id }
+            val filtered = snapshot.ledgers.filter {
+                search.isBlank() || it.name.contains(search, ignoreCase = true) || it.groupName.contains(search, ignoreCase = true)
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(filtered) { ledger ->
+                    val net = balanceById[ledger.id]?.netMinor ?: 0L
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(TallyColors.SurfaceAlt)
+                            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(ledger.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                            Text(ledger.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                        }
+                        Text(formatNetBalance(net), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
                     }
                 }
             }
@@ -975,128 +1026,370 @@ fun ChartOfAccountsScreen(ledgers: List<Ledger>, tb: List<TrialBalanceRow>, onCr
 }
 
 @Composable
-fun TrialBalanceScreen(snapshot: WorkspaceSnapshot) {
-    LazyColumn(Modifier.fillMaxSize().padding(10.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(8.dp)) {
-                Text("LEDGER", Modifier.weight(1.5f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("DEBIT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.End)
-                Text("CREDIT", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.End)
-            }
-        }
-        items(snapshot.trialBalance) { row ->
-            Row(Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp)) {
-                Text(row.name, Modifier.weight(1.5f), fontSize = 11.sp)
-                Text(if (row.debitMinor > 0) formatInr(row.debitMinor) else "", Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.End)
-                Text(if (row.creditMinor > 0) formatInr(row.creditMinor) else "", Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.End)
-            }
-        }
-        item {
-            Row(Modifier.fillMaxWidth().background(TallyColors.Ice).padding(8.dp)) {
-                Text("Total", Modifier.weight(1.5f), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                Text(formatInr(snapshot.totalDebits), Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, textAlign = TextAlign.End)
-                Text(formatInr(snapshot.totalCredits), Modifier.weight(1f), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, textAlign = TextAlign.End)
+fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
+    val reports = listOf(
+        Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
+        Triple("📈", "Profit & Loss A/c", "Income, Expenses & Net Profit") to SubPage.PROFIT_AND_LOSS,
+        Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
+        Triple("📦", "Stock Summary", "${snapshot.stockSummary.size} Inventory Items") to SubPage.STOCK_SUMMARY,
+        Triple("🎯", "Ratio Analysis", "Working Capital & Profitability") to SubPage.RATIO_ANALYSIS,
+        Triple("💱", "Live World Currencies", "${snapshot.currencies.size} Auto-Synced Currencies") to SubPage.CURRENCIES,
+        Triple("🔄", "Sync & Device Storage", "Desktop Wi-Fi Sync & Auto-Backup") to SubPage.SYNC
+    )
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(reports) { (meta, page) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(TallyColors.SurfaceAlt)
+                    .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                    .clickable { onOpenSubPage(page) }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TallyColors.IceSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(meta.first, fontSize = 20.sp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(meta.second, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                    Text(meta.third, fontSize = 11.sp, color = TallyColors.Muted)
+                }
+                Text("→", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentLink)
             }
         }
     }
 }
 
 @Composable
-fun TAccountScreen(
-    leftTitle: String,
-    rightTitle: String,
-    leftRows: List<StatementRow>,
-    rightRows: List<StatementRow>,
-    leftTotal: Long,
-    rightTotal: Long,
+fun StatementDetailScreen(
+    tabA: String,
+    tabB: String,
+    rowsA: List<StatementRow>,
+    rowsB: List<StatementRow>,
+    totalA: Long,
+    totalB: Long,
     summaryLabel: String,
     summaryValue: Long
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TAccountPanel(leftTitle, leftRows, leftTotal)
-        TAccountPanel(rightTitle, rightRows, rightTotal)
+    var tab by remember { mutableStateOf(0) }
+    val activeRows = if (tab == 0) rowsA else rowsB
+    val activeTotal = if (tab == 0) totalA else totalB
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.fillMaxWidth().background(TallyColors.IceSoft).border(1.dp, TallyColors.Line).padding(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(summaryLabel, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(formatInr(summaryValue), color = TallyColors.Gold, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(TallyColors.IceSoft)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                .padding(4.dp)
+        ) {
+            listOf("$tabA (${formatInr(totalA)})", "$tabB (${formatInr(totalB)})").forEachIndexed { idx, label ->
+                val active = tab == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) TallyColors.Navy else Color.Transparent)
+                        .clickable { tab = idx }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted, maxLines = 1)
+                }
+            }
+        }
+
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(activeRows) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(row.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text(formatInr(row.amountMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(TallyColors.IceSoft)
+                .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(summaryLabel, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
-            Text(formatInr(summaryValue), fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
+            Text("Total ${if (tab == 0) tabA else tabB}", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
+            Text(formatInr(activeTotal), fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
         }
     }
 }
 
 @Composable
-fun TAccountPanel(title: String, rows: List<StatementRow>, total: Long) {
-    Column(Modifier.fillMaxWidth().border(1.dp, TallyColors.Line)) {
-        Row(Modifier.fillMaxWidth().background(TallyColors.Ice).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk, fontSize = 12.sp)
-            Text("Amount (₹)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 11.sp)
-        }
-        rows.forEach { r ->
-            Row(Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${r.name} (${r.groupName})", fontSize = 11.sp, modifier = Modifier.weight(1f))
-                Text(formatInr(r.amountMinor), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+fun TrialBalanceDetailScreen(snapshot: WorkspaceSnapshot) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(TallyColors.IceSoft)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("TOTAL DEBITS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
+                Text(formatInr(snapshot.totalDebitsMinor), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Green)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("TOTAL CREDITS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
+                Text(formatInr(snapshot.totalCreditsMinor), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Red)
             }
         }
-        Row(Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Total", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(formatInr(total), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-fun StockSummaryScreen(items: List<StockSummaryRow>) {
-    LazyColumn(Modifier.fillMaxSize().padding(10.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().background(TallyColors.IceSoft).padding(8.dp)) {
-                Text("ITEM", Modifier.weight(1.5f), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("QTY", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.End)
-                Text("VALUE", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 10.sp, textAlign = TextAlign.End)
-            }
-        }
-        items(items) { item ->
-            Row(Modifier.fillMaxWidth().border(0.5.dp, TallyColors.Line).padding(8.dp)) {
-                Text(item.name, Modifier.weight(1.5f), fontSize = 11.sp)
-                Text("%.3f %s".format(item.onHandMilli / 1000.0, item.unit), Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.End)
-                Text(formatInr(item.valueMinor), Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(snapshot.trialBalance) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(row.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text(formatNetBalance(row.netMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                }
             }
         }
     }
 }
 
 @Composable
-fun RatioAnalysisScreen(snapshot: WorkspaceSnapshot) {
-    val currentAssetGroups = setOf("Current Assets", "Cash-in-Hand", "Bank Accounts", "Sundry Debtors", "Stock-in-Hand", "Loans & Advances")
-    val currentLiabGroups = setOf("Current Liabilities", "Sundry Creditors", "Duties & Taxes")
-    val stockVal = snapshot.stockSummary.sumOf { it.valueMinor }
-    val ca = snapshot.assetRows.filter { it.groupName in currentAssetGroups }.sumOf { it.amountMinor } + stockVal
-    val cl = snapshot.liabilityRows.filter { it.groupName in currentLiabGroups }.sumOf { it.amountMinor }
-    val wc = ca - cl
-    val cr = if (cl > 0) "%.2f : 1".format(ca.toDouble() / cl) else "—"
-    val npPct = if (snapshot.incomeTotalMinor > 0) "%.2f%%".format(snapshot.netProfitMinor * 100.0 / snapshot.incomeTotalMinor) else "—"
-
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RatioRow("Working Capital", formatInr(wc))
-        RatioRow("Current Ratio", cr)
-        RatioRow("Net Profit Margin", npPct)
-        RatioRow("Closing Stock Value", formatInr(stockVal))
+fun StockDetailScreen(itemsList: List<StockSummaryRow>) {
+    if (itemsList.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Text("No stock items in this company.", color = TallyColors.Muted)
+        }
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(itemsList) { item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(TallyColors.SurfaceAlt)
+                    .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                    Text("${item.quantityMilli / 1000.0} ${item.unit}", fontSize = 11.sp, color = TallyColors.Muted)
+                }
+                Text(formatInr(item.valueMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+            }
+        }
     }
 }
 
 @Composable
-fun RatioRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().border(1.dp, TallyColors.Line).background(TallyColors.IceSoft).padding(12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+fun RatiosDetailScreen(snapshot: WorkspaceSnapshot) {
+    val ratios = listOf(
+        "Working Capital" to formatInr(snapshot.assetTotalMinor - snapshot.liabilityTotalMinor),
+        "Total Assets" to formatInr(snapshot.assetTotalMinor),
+        "Total Liabilities" to formatInr(snapshot.liabilityTotalMinor),
+        "Total Income" to formatInr(snapshot.incomeTotalMinor),
+        "Total Expenses" to formatInr(snapshot.expenseTotalMinor),
+        "Net Profit / (Loss)" to formatInr(snapshot.netProfitMinor)
+    )
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(ratios) { (label, value) ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(TallyColors.SurfaceAlt)
+                    .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(label, fontWeight = FontWeight.Bold, color = TallyColors.Ink, fontSize = 13.sp)
+                Text(value, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String, onClick: () -> Unit = {}) {
+    val baseCode = snapshot.activeCompany?.currency ?: "INR"
+    val nonBase = remember(snapshot.currencies) {
+        val featured = listOf("USD", "EUR", "GBP", "AED", "JPY", "SGD", "AUD", "CAD", "SAR", "CHF", "CNY", "KRW", "THB", "MYR", "QAR", "KWD")
+        snapshot.currencies
+            .filter { !it.isBase && it.exchangeRateBp > 0L }
+            .sortedWith(compareBy({
+                val idx = featured.indexOf(it.code)
+                if (idx == -1) 999 else idx
+            }, { it.code }))
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(TallyColors.SurfaceAlt)
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
+            .clickable { onClick() }
     ) {
-        Text(label, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
-        Text(value, fontWeight = FontWeight.ExtraBold, color = TallyColors.Ink)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(TallyColors.IceSoft)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("LIVE WORLD CURRENCY SLIDE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
+            Text(statusLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Green)
+        }
+        if (nonBase.isEmpty()) {
+            Text(
+                "Fetching live world currency rates automatically...",
+                fontSize = 11.sp,
+                color = TallyColors.Muted,
+                modifier = Modifier.padding(12.dp)
+            )
+        } else {
+            val listState = rememberLazyListState()
+            LaunchedEffect(nonBase.size) {
+                while (true) {
+                    kotlinx.coroutines.delay(50L)
+                    if (!listState.isScrollInProgress) {
+                        val moved = listState.scrollBy(1.2f)
+                        if (moved < 0.5f && nonBase.isNotEmpty()) {
+                            listState.scrollToItem(0)
+                        }
+                    }
+                }
+            }
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(nonBase, key = { it.id }) { c ->
+                    val rate = c.exchangeRateBp / 10000.0
+                    val inv = if (rate > 0.0) 1.0 / rate else 0.0
+                    Column(
+                        modifier = Modifier
+                            .width(156.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(TallyColors.White)
+                            .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text("${c.code} (${c.symbol})", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = TallyColors.AccentInk)
+                        Text("1 ${c.code} = ${"%.2f".format(inv)} $baseCode", fontSize = 10.sp, color = TallyColors.Ink)
+                        Text("1 $baseCode = ${"%.4f".format(rate)} ${c.code}", fontSize = 10.sp, color = TallyColors.Muted)
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun SyncScreen(
+fun CurrenciesDetailScreen(snapshot: WorkspaceSnapshot, statusLabel: String) {
+    val baseCode = snapshot.activeCompany?.currency ?: "INR"
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(snapshot.currencies, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) snapshot.currencies
+        else snapshot.currencies.filter {
+            it.code.lowercase().contains(q) || it.name.lowercase().contains(q) || it.symbol.lowercase().contains(q)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CurrencySlideStrip(snapshot = snapshot, statusLabel = statusLabel)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search ${snapshot.currencies.size} currencies (USD, $, Euro...)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filtered, key = { it.id }) { c ->
+                val rate = c.exchangeRateBp / 10000.0
+                val inverse = if (rate > 0.0) 1.0 / rate else 0.0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${c.code} (${c.symbol}) · ${c.name}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(
+                            if (c.isBase) "Base currency (1.0000)"
+                            else "1 $baseCode = ${"%.4f".format(rate)} ${c.code}   |   1 ${c.code} = ${"%.4f".format(inverse)} $baseCode",
+                            fontSize = 11.sp,
+                            color = TallyColors.Muted
+                        )
+                    }
+                    Text(if (c.isBase) "Base" else "● Auto", color = TallyColors.Green, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SyncAndStorageScreen(
     host: String,
     onHostChange: (String) -> Unit,
     onPullFromDesktop: () -> Unit,
@@ -1106,161 +1399,116 @@ fun SyncScreen(
     onRestoreFromStorage: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    val phoneIps = remember { SyncClient.getDeviceLanIps() }
-    val usbActive = remember { SyncClient.isUsbTetheringActive() }
-    var statusText by remember { mutableStateOf("Scanning USB / Wi-Fi for LedgerDesk Desktop…") }
+    val storageContext = LocalContext.current
+    var statusText by remember { mutableStateOf("Ready to sync") }
     var desktopStatus by remember { mutableStateOf<DesktopSyncStatus?>(null) }
     var scanning by remember { mutableStateOf(false) }
-
-    fun autoDetect() {
-        if (scanning) return
-        scanning = true
-        statusText = if (usbActive) "USB Tethering detected · Scanning USB & Wi-Fi for Desktop…" else "Scanning local network for LedgerDesk Desktop…"
-        scope.launch {
-            val found = SyncClient.discoverDesktop()
-            scanning = false
-            if (found != null) {
-                onHostChange(found.hostAndPort)
-                desktopStatus = found.status
-                val via = if (found.hostAndPort.startsWith("127.0.0.1")) "USB Cable" else if (usbActive) "USB Tethering / LAN" else "Wi-Fi"
-                statusText = "Connected via $via to ${found.status.hostname} (${found.hostAndPort}) · ${found.status.activeCompany ?: "No company"}"
-            } else {
-                statusText = "No Desktop found automatically. Enter IP:4789 shown in Desktop status bar."
-            }
-        }
-    }
+    val storageInfo = remember(statusText) { StorageBackupManager.getBackupInfo(storageContext) }
 
     LaunchedEffect(Unit) {
-        autoDetect()
+        scanning = true
+        val found = SyncClient.discoverDesktop()
+        scanning = false
+        if (found != null) {
+            onHostChange(found.hostAndPort)
+            desktopStatus = found.status
+            statusText = "Found ${found.status.hostname} at ${found.hostAndPort}"
+        }
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Live USB Tethering & Wi-Fi Sync (Port 4789)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
-        Text(
-            (if (usbActive) "USB Tethering: ON · " else "") + "Device IP(s): ${phoneIps.joinToString(", ").ifBlank { "None" }}",
-            fontSize = 11.sp,
-            color = if (usbActive) TallyColors.Green else TallyColors.Muted,
-            fontWeight = if (usbActive) FontWeight.Bold else FontWeight.Normal
-        )
-        OutlinedTextField(
-            value = host,
-            onValueChange = onHostChange,
-            label = { Text("Desktop IP:Port (Auto-detected or manual)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = { autoDetect() },
-                enabled = !scanning,
-                modifier = Modifier.weight(1f)
-            ) { Text(if (scanning) "Scanning…" else "Auto-Detect IP") }
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        runCatching {
-                            val st = SyncClient.checkStatus(host)
-                            desktopStatus = st
-                            statusText = "Connected to ${st.hostname}! Company: ${st.activeCompany ?: "None"} (${st.vouchers} vouchers)"
-                        }.onFailure { statusText = "Error: ${it.message}" }
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) { Text("Test Connection") }
-        }
-        Button(
-            onClick = onPullFromDesktop,
-            colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Pull Full Database from Desktop") }
-        Text(statusText, fontSize = 12.sp, color = TallyColors.AccentInk)
-
-        val st = desktopStatus
-        if (st != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, TallyColors.Line)
-                    .background(TallyColors.IceSoft)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "Connected Devices (${st.connectedCount}) · Desktop: ${st.hostname}",
-                    fontWeight = FontWeight.Bold,
-                    color = TallyColors.AccentInk,
-                    fontSize = 12.sp
-                )
-                st.connectedDevices.forEach { dev ->
-                    Text(
-                        "• ${dev.name} (${dev.ip}) via ${dev.via}",
-                        fontSize = 11.sp,
-                        color = TallyColors.Ink
-                    )
+        // Desktop Sync Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(TallyColors.SurfaceAlt)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Desktop Wi-Fi & USB Sync", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.AccentInk)
+            OutlinedTextField(
+                value = host,
+                onValueChange = onHostChange,
+                label = { Text("Desktop IP:Port") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            scanning = true
+                            val found = SyncClient.discoverDesktop()
+                            scanning = false
+                            if (found != null) {
+                                onHostChange(found.hostAndPort)
+                                desktopStatus = found.status
+                                statusText = "Found ${found.status.hostname}"
+                            } else {
+                                statusText = "Could not auto-detect Desktop."
+                            }
+                        }
+                    },
+                    enabled = !scanning,
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (scanning) "Scanning..." else "Auto-Detect") }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            runCatching {
+                                val st = SyncClient.checkStatus(host)
+                                desktopStatus = st
+                                statusText = "Connected to ${st.hostname} (${st.vouchers} vouchers)"
+                            }.onFailure { statusText = "Error: ${it.message}" }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Test") }
+            }
+            Button(
+                onClick = onPullFromDesktop,
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Pull Full Database from Desktop", color = TallyColors.OnPrimary) }
+            Text(statusText, fontSize = 12.sp, color = TallyColors.AccentInk)
+            desktopStatus?.let { st ->
+                Text("Connected Devices (${st.connectedCount}) · ${st.hostname}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
+                st.connectedDevices.forEach { d ->
+                    Text("• ${d.name} (${d.ip}) via ${d.via}", fontSize = 11.sp, color = TallyColors.Ink)
                 }
             }
         }
 
-        HorizontalDivider(color = TallyColors.Line)
-        Text("Device Storage Auto-Backup", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
-        val storageContext = LocalContext.current
-        val storageInfo = remember(statusText) { StorageBackupManager.getBackupInfo(storageContext) }
-        Text(
-            "Company data is automatically saved to ${storageInfo.locationLabel}" +
-                if (storageInfo.exists) " (${storageInfo.sizeBytes / 1024} KB)." else " (not yet saved).",
-            fontSize = 11.sp,
-            color = TallyColors.Muted
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onSaveToStorage, modifier = Modifier.weight(1f)) { Text("Save to Storage") }
-            OutlinedButton(onClick = onRestoreFromStorage, modifier = Modifier.weight(1f)) { Text("Restore Storage") }
-        }
-
-        HorizontalDivider(color = TallyColors.Line)
-        Text("Portable .sqlite File Interlink", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
-        Text("Open a .sqlite backup created by LedgerDesk Desktop, or export your Android database back to Desktop.", fontSize = 11.sp, color = TallyColors.Muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onImportSqlite, modifier = Modifier.weight(1f)) { Text("Import .sqlite") }
-            OutlinedButton(onClick = onExportSqlite, modifier = Modifier.weight(1f)) { Text("Export .sqlite") }
-        }
-
-        HorizontalDivider(color = TallyColors.Line)
-        Text("Step-by-Step Sync Guide (Wi-Fi)", fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 14.sp)
-        SyncStepCard(1, "Start LedgerDesk Desktop", "Open LedgerDesk on your Mac or Windows PC. Look at the bottom-right status bar for SYNC: <ip>:4789.")
-        SyncStepCard(2, "Same Wi-Fi Network", "Ensure this Android phone and your Desktop computer are on the exact same Wi-Fi router.")
-        SyncStepCard(3, "Allow Firewall Access", "If macOS or Windows Firewall asks to allow incoming connections for LedgerDesk, click Allow.")
-        SyncStepCard(4, "Auto-Detect & Test Connection", "Tap Auto-Detect IP above (or enter IP:4789) and tap Test Connection.")
-        SyncStepCard(5, "Pull Desktop Data to Android", "Tap Pull Full Database from Desktop to copy your companies, ledgers, and vouchers.")
-        SyncStepCard(6, "Push Mobile Vouchers to Desktop", "In Vouchers (V), check 'Also push to LedgerDesk Desktop over Wi-Fi' before tapping Accept.")
-    }
-}
-
-@Composable
-fun SyncStepCard(step: Int, title: String, description: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
-            .background(TallyColors.SurfaceAlt, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
+        // Device Storage Auto-Backup Card
+        Column(
             modifier = Modifier
-                .size(22.dp)
-                .background(TallyColors.Navy, RoundedCornerShape(2.dp)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(TallyColors.SurfaceAlt)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("$step", color = TallyColors.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk, fontSize = 12.sp)
-            Text(description, color = TallyColors.Muted, fontSize = 11.sp)
+            Text("Device Storage Auto-Backup", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.AccentInk)
+            Text(
+                "Auto-saved to ${storageInfo.locationLabel}" + if (storageInfo.exists) " (${storageInfo.sizeBytes / 1024} KB)" else "",
+                fontSize = 12.sp,
+                color = TallyColors.Muted
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onSaveToStorage, modifier = Modifier.weight(1f)) { Text("Save Now") }
+                OutlinedButton(onClick = onRestoreFromStorage, modifier = Modifier.weight(1f)) { Text("Restore") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onImportSqlite, modifier = Modifier.weight(1f)) { Text("Import .sqlite") }
+                OutlinedButton(onClick = onExportSqlite, modifier = Modifier.weight(1f)) { Text("Export .sqlite") }
+            }
         }
     }
 }
@@ -1270,13 +1518,11 @@ fun CreateCompanyDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Company") },
-        text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Company Name") }, singleLine = true)
-        },
+        title = { Text("Create Company", fontWeight = FontWeight.Bold) },
+        text = { OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Company Name") }, singleLine = true) },
         confirmButton = {
             Button(onClick = { onCreate(name) }, colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)) {
-                Text("Create")
+                Text("Create", color = TallyColors.OnPrimary)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -1293,13 +1539,13 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Ledger") },
+        title = { Text("Create Ledger", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Ledger Name") }, singleLine = true)
                 var exp by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedTextField(value = group, onValueChange = {}, readOnly = true, label = { Text("Under Group") }, enabled = false)
+                    OutlinedTextField(value = group, onValueChange = {}, readOnly = true, label = { Text("Group") }, modifier = Modifier.fillMaxWidth())
                     Box(Modifier.matchParentSize().clickable { exp = true })
                     DropdownMenu(expanded = exp, onDismissRequest = { exp = false }) {
                         groups.forEach { g -> DropdownMenuItem(text = { Text(g) }, onClick = { group = g; exp = false }) }
@@ -1325,18 +1571,14 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
                     onCreate(name, group, minor, isDebit)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
-            ) { Text("Save") }
+            ) { Text("Save", color = TallyColors.OnPrimary) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
 @Composable
-fun SettingsDialog(
-    onOpenSync: () -> Unit,
-    onOpenThemes: () -> Unit,
-    onDismiss: () -> Unit
-) {
+fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -1345,40 +1587,40 @@ fun SettingsDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
-                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
                         .clickable { onOpenSync() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
                         Text("Sync", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
-                        Text("Connect Desktop & Mobile over Wi-Fi or USB Tethering", fontSize = 11.sp, color = TallyColors.Muted)
+                        Text("Wi-Fi, USB Tethering & Device Storage", fontSize = 11.sp, color = TallyColors.Muted)
                     }
                     Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
                 }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, TallyColors.Line, RoundedCornerShape(6.dp))
-                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
                         .clickable { onOpenThemes() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
                         Text("Themes", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
-                        Text("15 palettes (Authentic Tally Green, Black, Blue & more)", fontSize = 11.sp, color = TallyColors.Muted)
+                        Text("15 palettes + Custom Color Palette", fontSize = 11.sp, color = TallyColors.Muted)
                     }
                     Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }
 
@@ -1391,12 +1633,10 @@ fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose Theme (${LEDGER_THEMES.size} Themes)", fontWeight = FontWeight.Bold) },
+        title = { Text("Choose Theme (${LEDGER_THEMES.size} + Custom)", fontWeight = FontWeight.Bold) },
         text = {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(LEDGER_THEMES) { theme ->
@@ -1404,39 +1644,29 @@ fun ThemePickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(
-                                width = if (isActive) 2.dp else 1.dp,
-                                color = if (isActive) TallyColors.Navy else TallyColors.Line,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .background(
-                                if (isActive) TallyColors.IceSoft else TallyColors.SurfaceAlt,
-                                RoundedCornerShape(6.dp)
-                            )
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isActive) TallyColors.IceSoft else TallyColors.SurfaceAlt)
+                            .border(if (isActive) 2.dp else 1.dp, if (isActive) TallyColors.AccentLink else TallyColors.Line, RoundedCornerShape(10.dp))
                             .clickable { onSelect(theme) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f)) {
                             Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
                             Text(theme.subtitle, fontSize = 11.sp, color = TallyColors.Muted)
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(theme.navyDark, theme.navy, theme.gold, theme.white).forEach { swatch ->
                                 Box(
                                     modifier = Modifier
                                         .size(14.dp)
-                                        .background(swatch, RoundedCornerShape(3.dp))
-                                        .border(1.dp, Color.Gray.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(swatch)
+                                        .border(1.dp, Color.Gray.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
                                 )
                             }
-                            if (isActive) {
-                                Text("✓", color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
-                            }
+                            if (isActive) Text("✓", color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -1445,18 +1675,15 @@ fun ThemePickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(
-                                width = if (isCustom) 2.dp else 1.dp,
-                                color = if (isCustom) TallyColors.AccentLink else TallyColors.Line,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .background(TallyColors.IceSoft, RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(TallyColors.IceSoft)
+                            .border(if (isCustom) 2.dp else 1.dp, if (isCustom) TallyColors.AccentLink else TallyColors.Line, RoundedCornerShape(10.dp))
                             .clickable { onOpenCustom() }
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f)) {
                             Text("Custom Theme (Color Palette)", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
                             Text("Build your own theme with custom colors", fontSize = 11.sp, color = TallyColors.Muted)
                         }
@@ -1466,10 +1693,9 @@ fun ThemePickerDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
-            ) { Text("Done", color = TallyColors.OnPrimary) }
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)) {
+                Text("Done", color = TallyColors.OnPrimary)
+            }
         }
     )
 }
@@ -1502,27 +1728,15 @@ fun CustomThemeDialog(
         onDismissRequest = onDismiss,
         title = { Text("Custom Theme Palette", fontWeight = FontWeight.Bold) },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Dark Mode", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
                     Switch(
                         checked = isDark,
                         onCheckedChange = { checked ->
                             isDark = checked
-                            if (checked) {
-                                bg = Color(0xFF09090B)
-                                text = Color(0xFFF4F4F5)
-                            } else {
-                                bg = Color(0xFFFFFFFF)
-                                text = Color(0xFF1A2433)
-                            }
+                            if (checked) { bg = Color(0xFF09090B); text = Color(0xFFF4F4F5) }
+                            else { bg = Color(0xFFFFFFFF); text = Color(0xFF1A2433) }
                         }
                     )
                 }
@@ -1534,14 +1748,11 @@ fun CustomThemeDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onApply(isDark, header, accent, highlight, bg, text) },
-                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
-            ) { Text("Apply Theme", color = TallyColors.OnPrimary) }
+            Button(onClick = { onApply(isDark, header, accent, highlight, bg, text) }, colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)) {
+                Text("Apply Theme", color = TallyColors.OnPrimary)
+            }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -1555,163 +1766,11 @@ fun PaletteRow(label: String, choices: List<Color>, selected: Color, onPick: (Co
                 Box(
                     modifier = Modifier
                         .size(26.dp)
-                        .background(color, RoundedCornerShape(4.dp))
-                        .border(
-                            width = if (isSel) 2.dp else 1.dp,
-                            color = if (isSel) TallyColors.Gold else Color.Gray.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(4.dp)
-                        )
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(color)
+                        .border(if (isSel) 2.dp else 1.dp, if (isSel) TallyColors.Gold else Color.Gray.copy(alpha = 0.5f), RoundedCornerShape(5.dp))
                         .clickable { onPick(color) }
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String) {
-    val baseCode = snapshot.activeCompany?.currency ?: "INR"
-    val nonBase = remember(snapshot.currencies) {
-        val featured = listOf("USD", "EUR", "GBP", "AED", "JPY", "SGD", "AUD", "CAD", "SAR", "CHF", "CNY", "KRW", "THB", "MYR", "QAR", "KWD")
-        snapshot.currencies
-            .filter { !it.isBase && it.exchangeRateBp > 0L }
-            .sortedWith(compareBy({
-                val idx = featured.indexOf(it.code)
-                if (idx == -1) 999 else idx
-            }, { it.code }))
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
-            .background(TallyColors.SurfaceAlt, RoundedCornerShape(14.dp))
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(TallyColors.Ice)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("LIVE WORLD CURRENCY SLIDE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.AccentInk)
-            Text(statusLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Green)
-        }
-        if (nonBase.isEmpty()) {
-            Text(
-                "Fetching live world currency rates automatically...",
-                fontSize = 11.sp,
-                color = TallyColors.Muted,
-                modifier = Modifier.padding(10.dp)
-            )
-        } else {
-            val listState = rememberLazyListState()
-            LaunchedEffect(nonBase.size) {
-                while (true) {
-                    kotlinx.coroutines.delay(50L)
-                    if (!listState.isScrollInProgress) {
-                        val moved = listState.scrollBy(1.2f)
-                        if (moved < 0.5f && nonBase.isNotEmpty()) {
-                            listState.scrollToItem(0)
-                        }
-                    }
-                }
-            }
-            LazyRow(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(nonBase, key = { it.id }) { c ->
-                    val rate = c.exchangeRateBp / 10000.0
-                    val inv = if (rate > 0.0) 1.0 / rate else 0.0
-                    Column(
-                        modifier = Modifier
-                            .width(156.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, TallyColors.Line, RoundedCornerShape(10.dp))
-                            .background(TallyColors.White, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text("${c.code} (${c.symbol})", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = TallyColors.AccentInk)
-                        Text("1 ${c.code} = ${"%.2f".format(inv)} $baseCode", fontSize = 10.sp, color = TallyColors.Ink)
-                        Text("1 $baseCode = ${"%.4f".format(rate)} ${c.code}", fontSize = 10.sp, color = TallyColors.Muted)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun CurrenciesScreen(
-    snapshot: WorkspaceSnapshot,
-    statusLabel: String
-) {
-    val baseCode = snapshot.activeCompany?.currency ?: "INR"
-    var query by remember { mutableStateOf("") }
-
-    val filtered = remember(snapshot.currencies, query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) snapshot.currencies
-        else snapshot.currencies.filter {
-            it.code.lowercase().contains(q) ||
-                it.name.lowercase().contains(q) ||
-                it.symbol.lowercase().contains(q)
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        CurrencySlideStrip(snapshot = snapshot, statusLabel = statusLabel)
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Search ${snapshot.currencies.size} currencies (USD, $, Euro...)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(filtered, key = { it.id }) { c ->
-                val rate = c.exchangeRateBp / 10000.0
-                val inverse = if (rate > 0.0) 1.0 / rate else 0.0
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
-                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${c.code} (${c.symbol}) · ${c.name}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
-                        Text(
-                            if (c.isBase) "Base currency (1.0000)"
-                            else "1 $baseCode = ${"%.4f".format(rate)} ${c.code}   |   1 ${c.code} = ${"%.4f".format(inverse)} $baseCode",
-                            fontSize = 11.sp,
-                            color = TallyColors.Muted
-                        )
-                    }
-                    Text(
-                        if (c.isBase) "Base" else "● Auto",
-                        color = TallyColors.Green,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
-                }
             }
         }
     }
@@ -1726,31 +1785,20 @@ fun LedgerDeskEntranceSplash() {
 
     val infiniteTransition = rememberInfiniteTransition(label = "orbit")
     val spinA by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
-        label = "spinA"
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "spinA"
     )
     val spinB by infiniteTransition.animateFloat(
-        initialValue = 360f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)),
-        label = "spinB"
+        initialValue = 360f, targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "spinB"
     )
     val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse"
+        initialValue = 0.88f, targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse"
     )
 
     LaunchedEffect(Unit) {
-        launch {
-            emblemScale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
-            )
-        }
+        launch { emblemScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
         launch {
             kotlinx.coroutines.delay(240L)
             launch { textAlpha.animateTo(1f, tween(520)) }
@@ -1768,39 +1816,30 @@ fun LedgerDeskEntranceSplash() {
             .background(Brush.radialGradient(listOf(TallyColors.Navy, TallyColors.NavyDark, Color(0xFF090D16)))),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(136.dp),
-                contentAlignment = Alignment.Center
-            ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(modifier = Modifier.size(136.dp), contentAlignment = Alignment.Center) {
                 val goldColor = TallyColors.Gold
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
                     rotate(spinA) {
                         drawOval(
-                            color = goldColor.copy(alpha = 0.55f),
-                            style = stroke,
-                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                            color = goldColor.copy(alpha = 0.55f), style = stroke,
+                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = Size(size.width * 0.88f, size.height * 0.52f)
                         )
                     }
                     rotate(spinB + 60f) {
                         drawOval(
-                            color = Color.White.copy(alpha = 0.45f),
-                            style = stroke,
-                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                            color = Color.White.copy(alpha = 0.45f), style = stroke,
+                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = Size(size.width * 0.88f, size.height * 0.52f)
                         )
                     }
                     rotate(spinA + 120f) {
                         drawOval(
-                            color = goldColor.copy(alpha = 0.35f),
-                            style = stroke,
-                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
-                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                            color = goldColor.copy(alpha = 0.35f), style = stroke,
+                            topLeft = Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = Size(size.width * 0.88f, size.height * 0.52f)
                         )
                     }
                 }
@@ -1815,49 +1854,30 @@ fun LedgerDeskEntranceSplash() {
                     Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 30.sp)
                 }
             }
-
             Row(
-                modifier = Modifier
-                    .offset(y = textOffsetY.value.dp)
-                    .alpha(textAlpha.value),
+                modifier = Modifier.offset(y = textOffsetY.value.dp).alpha(textAlpha.value),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("LedgerDesk", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
                 Text(
-                    "PRIME",
-                    color = TallyColors.Gold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    "PRIME", color = TallyColors.Gold, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier
                         .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
                         .border(1.dp, TallyColors.Gold, RoundedCornerShape(5.dp))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
-
             Text(
                 "Accounting · Live Currencies · Sync",
-                color = Color.White.copy(alpha = 0.78f),
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .offset(y = textOffsetY.value.dp)
-                    .alpha(textAlpha.value)
+                color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp,
+                modifier = Modifier.offset(y = textOffsetY.value.dp).alpha(textAlpha.value)
             )
-
             Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .width(200.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color.White.copy(alpha = 0.18f))
+                modifier = Modifier.padding(top = 6.dp).width(200.dp).height(4.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.18f))
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(barProgress.value)
-                        .clip(RoundedCornerShape(99.dp))
+                    modifier = Modifier.fillMaxHeight().fillMaxWidth(barProgress.value).clip(RoundedCornerShape(99.dp))
                         .background(Brush.horizontalGradient(listOf(TallyColors.Gold, Color.White, TallyColors.Gold)))
                 )
             }
