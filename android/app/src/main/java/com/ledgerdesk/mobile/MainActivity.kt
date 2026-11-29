@@ -7,6 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +32,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,7 +98,20 @@ class MainActivity : ComponentActivity() {
                 )
             }
             MaterialTheme(colorScheme = scheme) {
-                LedgerDeskMobileApp(db)
+                var showSplash by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(1650L)
+                    showSplash = false
+                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LedgerDeskMobileApp(db)
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        exit = fadeOut(animationSpec = tween(450)) + scaleOut(targetScale = 1.08f, animationSpec = tween(450))
+                    ) {
+                        LedgerDeskEntranceSplash()
+                    }
+                }
             }
         }
     }
@@ -1689,6 +1714,154 @@ fun CurrenciesScreen(
                         fontSize = 11.sp
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun LedgerDeskEntranceSplash() {
+    val emblemScale = remember { Animatable(0.3f) }
+    val textAlpha = remember { Animatable(0f) }
+    val textOffsetY = remember { Animatable(24f) }
+    val barProgress = remember { Animatable(0f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "orbit")
+    val spinA by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "spinA"
+    )
+    val spinB by infiniteTransition.animateFloat(
+        initialValue = 360f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing)),
+        label = "spinB"
+    )
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
+    )
+
+    LaunchedEffect(Unit) {
+        launch {
+            emblemScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            )
+        }
+        launch {
+            kotlinx.coroutines.delay(240L)
+            launch { textAlpha.animateTo(1f, tween(520)) }
+            launch { textOffsetY.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
+        }
+        launch {
+            kotlinx.coroutines.delay(180L)
+            barProgress.animateTo(1f, tween(1350, easing = FastOutSlowInEasing))
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(TallyColors.Navy, TallyColors.NavyDark, Color(0xFF090D16)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(136.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val goldColor = TallyColors.Gold
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                    rotate(spinA) {
+                        drawOval(
+                            color = goldColor.copy(alpha = 0.55f),
+                            style = stroke,
+                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                        )
+                    }
+                    rotate(spinB + 60f) {
+                        drawOval(
+                            color = Color.White.copy(alpha = 0.45f),
+                            style = stroke,
+                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                        )
+                    }
+                    rotate(spinA + 120f) {
+                        drawOval(
+                            color = goldColor.copy(alpha = 0.35f),
+                            style = stroke,
+                            topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.24f),
+                            size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.52f)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .scale(emblemScale.value * pulse)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(TallyColors.Gold),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 30.sp)
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .offset(y = textOffsetY.value.dp)
+                    .alpha(textAlpha.value),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("LedgerDesk", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp)
+                Text(
+                    "PRIME",
+                    color = TallyColors.Gold,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp))
+                        .border(1.dp, TallyColors.Gold, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+
+            Text(
+                "Accounting · Live Currencies · Sync",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .offset(y = textOffsetY.value.dp)
+                    .alpha(textAlpha.value)
+            )
+
+            Box(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .width(200.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color.White.copy(alpha = 0.18f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(barProgress.value)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Brush.horizontalGradient(listOf(TallyColors.Gold, Color.White, TallyColors.Gold)))
+                )
             }
         }
     }

@@ -3461,6 +3461,13 @@ async function saveBillSettlement(event) {
 }
 
 async function start() {
+  const splash = $('#app-splash');
+  if (splash) {
+    setTimeout(() => {
+      splash.classList.add('splash-exit');
+      setTimeout(() => splash.remove(), 480);
+    }, 1550);
+  }
   bindEvents();
   window.ledgerDesk.onWorkspaceUpdated?.((workspace) => {
     if (workspace) {
