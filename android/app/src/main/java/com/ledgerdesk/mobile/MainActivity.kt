@@ -628,8 +628,8 @@ fun HomeDashboardScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    GlassMetricPill("Total Debits", formatInr(snapshot.totalDebitsMinor), Modifier.weight(1f))
-                    GlassMetricPill("Total Credits", formatInr(snapshot.totalCreditsMinor), Modifier.weight(1f))
+                    GlassMetricPill("Total Debits", formatInr(snapshot.totalDebits), Modifier.weight(1f))
+                    GlassMetricPill("Total Credits", formatInr(snapshot.totalCredits), Modifier.weight(1f))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1173,11 +1173,11 @@ fun TrialBalanceDetailScreen(snapshot: WorkspaceSnapshot) {
         ) {
             Column {
                 Text("TOTAL DEBITS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                Text(formatInr(snapshot.totalDebitsMinor), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Green)
+                Text(formatInr(snapshot.totalDebits), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Green)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("TOTAL CREDITS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                Text(formatInr(snapshot.totalCreditsMinor), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Red)
+                Text(formatInr(snapshot.totalCredits), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Red)
             }
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1223,7 +1223,7 @@ fun StockDetailScreen(itemsList: List<StockSummaryRow>) {
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(item.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
-                    Text("${item.quantityMilli / 1000.0} ${item.unit}", fontSize = 11.sp, color = TallyColors.Muted)
+                    Text("${item.onHandMilli / 1000.0} ${item.unit}", fontSize = 11.sp, color = TallyColors.Muted)
                 }
                 Text(formatInr(item.valueMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
             }
