@@ -88,7 +88,12 @@ data class WorkspaceSnapshot(
     val assetTotalMinor: Long,
     val liabilityTotalMinor: Long,
     val stockSummary: List<StockSummaryRow>,
-    val currencies: List<CurrencyRow> = emptyList()
+    val currencies: List<CurrencyRow> = emptyList(),
+    val tradingDebitRows: List<StatementRow> = emptyList(),
+    val tradingCreditRows: List<StatementRow> = emptyList(),
+    val tradingDebitTotalMinor: Long = 0L,
+    val tradingCreditTotalMinor: Long = 0L,
+    val grossProfitMinor: Long = 0L
 )
 
 class LedgerDatabaseHelper(private val context: Context) :
@@ -484,11 +489,24 @@ class LedgerDatabaseHelper(private val context: Context) :
             currencies.add(0, CurrencyRow(baseId, activeCompany.currency, baseMeta.name, baseMeta.symbol, baseMeta.decimals, true, 10000L))
         }
 
+        val stockTotalMinor = stockSummary.sumOf { it.valueMinor }
+        val tradingDebitRows = buildList {
+            if (stockTotalMinor != 0L) add(StatementRow("opening-stock", "Opening Stock", "Stock-in-Hand", stockTotalMinor))
+            addAll(expenseRows.filter { it.groupName == "Purchase Accounts" || it.groupName == "Direct Expenses" })
+        }
+        val tradingCreditRows = buildList {
+            addAll(incomeRows.filter { it.groupName == "Sales Accounts" || it.groupName == "Direct Incomes" })
+            if (stockTotalMinor != 0L) add(StatementRow("closing-stock", "Closing Stock", "Stock-in-Hand", stockTotalMinor))
+        }
+        val tradingDebitTotal = tradingDebitRows.sumOf { it.amountMinor }
+        val tradingCreditTotal = tradingCreditRows.sumOf { it.amountMinor }
+        val grossProfit = tradingCreditTotal - tradingDebitTotal
+
         return WorkspaceSnapshot(
             companies, activeCompany, ledgers, recentVouchers, trialBalance,
             totalDebits, totalCredits, incomeRows, expenseRows, incomeTotal, expenseTotal, netProfit,
             assetRows, liabilityRows, assetRows.sumOf { it.amountMinor }, liabilityRows.sumOf { it.amountMinor },
-            stockSummary, currencies
+            stockSummary, currencies, tradingDebitRows, tradingCreditRows, tradingDebitTotal, tradingCreditTotal, grossProfit
         )
     }
 

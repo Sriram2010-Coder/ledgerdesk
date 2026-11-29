@@ -66,6 +66,7 @@ enum class AppTab(val label: String, val icon: String) {
 
 enum class SubPage(val title: String) {
     NONE(""),
+    TRADING_ACCOUNT("Trading Account"),
     BALANCE_SHEET("Balance Sheet"),
     PROFIT_AND_LOSS("Profit & Loss A/c"),
     TRIAL_BALANCE("Trial Balance"),
@@ -358,6 +359,16 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
         ) {
             if (subPage != SubPage.NONE) {
                 when (subPage) {
+                    SubPage.TRADING_ACCOUNT -> StatementDetailScreen(
+                        tabA = "Dr (Trading)",
+                        tabB = "Cr (Trading)",
+                        rowsA = snapshot.tradingDebitRows,
+                        rowsB = snapshot.tradingCreditRows,
+                        totalA = snapshot.tradingDebitTotalMinor,
+                        totalB = snapshot.tradingCreditTotalMinor,
+                        summaryLabel = "Gross Profit / (Loss)",
+                        summaryValue = snapshot.grossProfitMinor
+                    )
                     SubPage.BALANCE_SHEET -> StatementDetailScreen(
                         tabA = "Assets",
                         tabB = "Liabilities",
@@ -1028,6 +1039,7 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
 @Composable
 fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
     val reports = listOf(
+        Triple("🏭", "Trading Account", "Opening Stock, Purchases, Sales & Gross Profit") to SubPage.TRADING_ACCOUNT,
         Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
         Triple("📈", "Profit & Loss A/c", "Income, Expenses & Net Profit") to SubPage.PROFIT_AND_LOSS,
         Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
