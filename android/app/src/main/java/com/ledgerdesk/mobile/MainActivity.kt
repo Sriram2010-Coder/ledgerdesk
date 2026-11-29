@@ -17,7 +17,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -178,74 +181,97 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             .fillMaxSize()
             .background(TallyColors.White)
     ) {
-        // Top TallyPrime Navy Header
+        // Top Modern Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(TallyColors.NavyDark)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(TallyColors.NavyDark, TallyColors.Navy)
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .background(TallyColors.Gold, RoundedCornerShape(2.dp)),
+                        .size(30.dp)
+                        .background(TallyColors.Gold, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Text("L", color = Color(0xFF152847), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                 }
-                Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(
-                    "EDU",
-                    color = TallyColors.Gold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))
-                        .padding(horizontal = 5.dp, vertical = 1.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
-                    .clickable { showSettings = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("⚙", color = TallyColors.OnPrimary, fontSize = 17.sp)
-            }
-        }
-
-        // Ice-Blue Sub-Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(TallyColors.Ice)
-                .border(1.dp, TallyColors.Line)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(screen.title, color = TallyColors.Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    snapshot.activeCompany?.name ?: "No Company",
-                    color = TallyColors.Muted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (screen != Screen.GATEWAY) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+                        Text(
+                            "PRIME",
+                            color = TallyColors.Gold,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier
+                                .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
                     Text(
-                        "✕",
-                        color = TallyColors.Ink,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { screen = Screen.GATEWAY }
+                        snapshot.activeCompany?.name ?: "No Company Selected",
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp
                     )
                 }
             }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                    .clickable { showSettings = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙", color = TallyColors.OnPrimary, fontSize = 18.sp)
+            }
+        }
+
+        // Clean Breadcrumb Sub-Header
+        if (screen != Screen.GATEWAY) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(TallyColors.IceSoft)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.clickable { screen = Screen.GATEWAY }
+                ) {
+                    Text(
+                        "←",
+                        color = TallyColors.AccentLink,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
+                    )
+                    Text(screen.title, color = TallyColors.AccentInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                Text(
+                    "Home",
+                    color = TallyColors.AccentLink,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(TallyColors.Ice)
+                        .clickable { screen = Screen.GATEWAY }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+            HorizontalDivider(color = TallyColors.Line)
         }
 
         // Main Screen Content
@@ -351,19 +377,19 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
             }
         }
 
-        // Bottom TallyPrime Function Key Strip
+        // Modern Bottom Navigation Bar
+        HorizontalDivider(color = TallyColors.Line)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(TallyColors.IceSoft)
-                .border(1.dp, TallyColors.Line)
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .background(TallyColors.SurfaceAlt)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            QuickKeyButton("Esc", "Gateway", Modifier.weight(1f)) { screen = Screen.GATEWAY }
-            QuickKeyButton("V", "Vouchers", Modifier.weight(1f)) { screen = Screen.VOUCHER_ENTRY }
-            QuickKeyButton("K", "Day Book", Modifier.weight(1f)) { screen = Screen.DAY_BOOK }
-            QuickKeyButton("B", "Bal Sheet", Modifier.weight(1f)) { screen = Screen.BALANCE_SHEET }
+            QuickKeyButton("🏠", "Gateway", screen == Screen.GATEWAY, Modifier.weight(1f)) { screen = Screen.GATEWAY }
+            QuickKeyButton("🧾", "Vouchers", screen == Screen.VOUCHER_ENTRY, Modifier.weight(1f)) { screen = Screen.VOUCHER_ENTRY }
+            QuickKeyButton("📒", "Day Book", screen == Screen.DAY_BOOK, Modifier.weight(1f)) { screen = Screen.DAY_BOOK }
+            QuickKeyButton("📊", "Bal Sheet", screen == Screen.BALANCE_SHEET, Modifier.weight(1f)) { screen = Screen.BALANCE_SHEET }
         }
     }
 
@@ -456,17 +482,24 @@ fun LedgerDeskMobileApp(db: LedgerDatabaseHelper) {
 }
 
 @Composable
-fun QuickKeyButton(key: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun QuickKeyButton(icon: String, label: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .background(TallyColors.White, RoundedCornerShape(2.dp))
-            .border(1.dp, TallyColors.Line, RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) TallyColors.Navy else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Text(key, color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
-        Text(label, color = TallyColors.Ink, fontSize = 10.sp, maxLines = 1)
+        Text(icon, fontSize = 14.sp)
+        Text(
+            label,
+            color = if (active) TallyColors.OnPrimary else TallyColors.Muted,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
     }
 }
 
@@ -484,85 +517,202 @@ fun GatewayScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Active Company Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, TallyColors.Line)
-                .background(TallyColors.SurfaceAlt)
-                .padding(12.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("ACTIVE COMPANY", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                    Text(snapshot.activeCompany?.name ?: "No Company Selected", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("CURRENT DATE", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TallyColors.Muted)
-                    Text(LocalDate.now().toString(), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentInk)
+        val company = snapshot.activeCompany
+        if (company == null) {
+            // Gorgeous Onboarding Hero Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("WELCOME TO LEDGERDESK", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+                Text("Set Up Your Accounting Workspace", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+                Text("Create a local company on your phone or pull your existing company from LedgerDesk Desktop.", fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f))
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onCreateCompany,
+                        colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Gold),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("＋ Create Company", color = Color(0xFF152847), fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { onNavigate(Screen.SYNC) },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Sync Desktop", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
                 }
             }
-            if (snapshot.companies.size > 1) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    snapshot.companies.forEach { c ->
-                        val active = c.id == snapshot.activeCompany?.id
-                        Text(
-                            c.name,
-                            fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier
-                                .background(if (active) TallyColors.Gold else TallyColors.IceSoft)
-                                .border(1.dp, TallyColors.Line)
-                                .clickable { onSelectCompany(c.id) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+        } else {
+            // Gorgeous Hero Company & KPI Card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("ACTIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+                        Text(company.name, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+                    }
+                    Text(
+                        LocalDate.now().toString(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TallyColors.OnPrimary,
+                        modifier = Modifier
+                            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    HeroKpiPill("Ledgers", "${snapshot.ledgers.size}", Modifier.weight(1f))
+                    HeroKpiPill("Vouchers", "${snapshot.recentVouchers.size}", Modifier.weight(1f))
+                    HeroKpiPill("Net Profit", formatInr(snapshot.netProfitMinor), Modifier.weight(1.3f))
+                }
+
+                if (snapshot.companies.size > 1) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(snapshot.companies) { c ->
+                            val active = c.id == company.id
+                            Text(
+                                c.name,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) Color(0xFF152847) else TallyColors.OnPrimary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) TallyColors.Gold else Color.White.copy(alpha = 0.16f))
+                                    .clickable { onSelectCompany(c.id) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // TallyPrime Centered Menu Box
-        if (snapshot.activeCompany != null) {
+            // Live World Currency Slide
             CurrencySlideStrip(snapshot = snapshot, statusLabel = currencySyncStatus)
+
+            // Quick Actions
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(TallyColors.Navy)
+                        .clickable { onNavigate(Screen.VOUCHER_ENTRY) }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("＋", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+                    Column {
+                        Text("New Voucher", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.OnPrimary)
+                        Text("F4–F9 Entry", fontSize = 10.sp, color = Color.White.copy(alpha = 0.78f))
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                        .clickable { onNavigate(Screen.DAY_BOOK) }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("📒", fontSize = 17.sp)
+                    Column {
+                        Text("Day Book", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text("All Entries", fontSize = 10.sp, color = TallyColors.Muted)
+                    }
+                }
+            }
+
+            // Masters & Currencies Grid
+            Text("MASTERS & LIVE RATES", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ModernTileCard("🏢", "New Company", "Create workspace", Modifier.weight(1f), onCreateCompany)
+                ModernTileCard("✍️", "New Ledger", "Add account", Modifier.weight(1f), onCreateLedger)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ModernTileCard("📚", "Accounts", "${snapshot.ledgers.size} ledgers", Modifier.weight(1f)) { onNavigate(Screen.CHART_OF_ACCOUNTS) }
+                ModernTileCard("💱", "Currencies", "160+ auto rates", Modifier.weight(1f)) { onNavigate(Screen.CURRENCIES) }
+            }
+
+            // Financial Reports Grid
+            Text("FINANCIAL REPORTS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ModernTileCard("⚖️", "Balance Sheet", "Assets & Liab.", Modifier.weight(1f)) { onNavigate(Screen.BALANCE_SHEET) }
+                ModernTileCard("📈", "Profit & Loss", "Income & Exp.", Modifier.weight(1f)) { onNavigate(Screen.PROFIT_AND_LOSS) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ModernTileCard("🧮", "Trial Balance", "Dr / Cr totals", Modifier.weight(1f)) { onNavigate(Screen.TRIAL_BALANCE) }
+                ModernTileCard("📦", "Stock Summary", "${snapshot.stockSummary.size} items", Modifier.weight(1f)) { onNavigate(Screen.STOCK_SUMMARY) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                ModernTileCard("🎯", "Ratio Analysis", "Key KPIs", Modifier.weight(1f)) { onNavigate(Screen.RATIO_ANALYSIS) }
+                ModernTileCard("🔄", "Desktop Sync", "Wi-Fi & Storage", Modifier.weight(1f)) { onNavigate(Screen.SYNC) }
+            }
         }
-        Column(
+    }
+}
+
+@Composable
+fun HeroKpiPill(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = 0.78f), fontWeight = FontWeight.SemiBold)
+        Text(value, fontSize = 12.sp, color = TallyColors.OnPrimary, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
+}
+
+@Composable
+fun ModernTileCard(
+    icon: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(TallyColors.SurfaceAlt)
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, TallyColors.Line)
-                .background(TallyColors.IceSoft)
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(TallyColors.IceSoft),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.fillMaxWidth().background(TallyColors.Navy).padding(8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Gateway of LedgerDesk", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-            if (snapshot.activeCompany == null) {
-                MenuSectionHeader("COMPANY")
-                GatewayMenuItem("Create Company", "C", onCreateCompany)
-                GatewayMenuItem("Sync / Pull from Desktop", "S") { onNavigate(Screen.SYNC) }
-            } else {
-                MenuSectionHeader("MASTERS")
-                GatewayMenuItem("Create Company", "N", onCreateCompany)
-                GatewayMenuItem("Create Ledger", "C", onCreateLedger)
-                GatewayMenuItem("Chart of Accounts", "H") { onNavigate(Screen.CHART_OF_ACCOUNTS) }
-                GatewayMenuItem("Currencies & Live Rates", "U") { onNavigate(Screen.CURRENCIES) }
-                MenuSectionHeader("TRANSACTIONS")
-                GatewayMenuItem("Vouchers (F4–F9)", "V") { onNavigate(Screen.VOUCHER_ENTRY) }
-                GatewayMenuItem("Day Book", "K") { onNavigate(Screen.DAY_BOOK) }
-                MenuSectionHeader("REPORTS")
-                GatewayMenuItem("Balance Sheet", "B") { onNavigate(Screen.BALANCE_SHEET) }
-                GatewayMenuItem("Profit & Loss A/c", "P") { onNavigate(Screen.PROFIT_AND_LOSS) }
-                GatewayMenuItem("Trial Balance", "T") { onNavigate(Screen.TRIAL_BALANCE) }
-                GatewayMenuItem("Stock Summary", "S") { onNavigate(Screen.STOCK_SUMMARY) }
-                GatewayMenuItem("Ratio Analysis", "R") { onNavigate(Screen.RATIO_ANALYSIS) }
-                MenuSectionHeader("INTERLINK")
-                GatewayMenuItem("Desktop Wi-Fi Sync & .sqlite Backup", "Y") { onNavigate(Screen.SYNC) }
-            }
+            Text(icon, fontSize = 16.sp)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TallyColors.Ink, maxLines = 1)
+            Text(subtitle, fontSize = 10.sp, color = TallyColors.Muted, maxLines = 1)
         }
     }
 }
@@ -1070,9 +1220,10 @@ fun SyncStepCard(step: Int, title: String, description: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, TallyColors.Line)
-            .background(TallyColors.SurfaceAlt)
-            .padding(10.dp),
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
+            .background(TallyColors.SurfaceAlt, RoundedCornerShape(12.dp))
+            .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -1410,8 +1561,9 @@ fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
-            .background(TallyColors.SurfaceAlt, RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+            .background(TallyColors.SurfaceAlt, RoundedCornerShape(14.dp))
     ) {
         Row(
             modifier = Modifier
@@ -1456,10 +1608,11 @@ fun CurrencySlideStrip(snapshot: WorkspaceSnapshot, statusLabel: String) {
                     val inv = if (rate > 0.0) 1.0 / rate else 0.0
                     Column(
                         modifier = Modifier
-                            .width(150.dp)
-                            .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
-                            .background(TallyColors.White, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .width(156.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, TallyColors.Line, RoundedCornerShape(10.dp))
+                            .background(TallyColors.White, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Text("${c.code} (${c.symbol})", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = TallyColors.AccentInk)
                         Text("1 ${c.code} = ${"%.2f".format(inv)} $baseCode", fontSize = 10.sp, color = TallyColors.Ink)
@@ -1513,9 +1666,10 @@ fun CurrenciesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, TallyColors.Line, RoundedCornerShape(4.dp))
-                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
+                        .background(TallyColors.SurfaceAlt, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
