@@ -50,13 +50,15 @@ object StorageBackupManager {
     fun restoreFromSharedStorage(context: Context): ByteArray? {
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val uri = findMediaStoreUri(context) ?: return null
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            } else {
-                @Suppress("DEPRECATION")
-                val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "$SUB_DIR/$FILE_NAME")
-                if (file.exists()) file.readBytes() else null
+                val uri = findMediaStoreUri(context)
+                if (uri != null) {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (bytes != null && bytes.isNotEmpty()) return bytes
+                }
             }
+            @Suppress("DEPRECATION")
+            val file = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "$SUB_DIR/$FILE_NAME")
+            if (file.exists() && file.canRead()) file.readBytes() else null
         }.getOrNull()
     }
 
