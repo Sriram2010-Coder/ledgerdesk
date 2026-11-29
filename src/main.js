@@ -170,7 +170,8 @@ function createWindow() {
     minWidth: 1050,
     minHeight: 720,
     show: false,
-    backgroundColor: '#f4f6f8',
+    backgroundColor: '#1d365d',
+    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     title: 'LedgerDesk',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

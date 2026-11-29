@@ -6,6 +6,7 @@ module.exports = {
     asar: true,
     appBundleId: 'com.ledgerdesk.desktop',
     executableName: 'LedgerDesk',
+    icon: path.join(__dirname, 'assets', 'icon'),
     download: {
       cacheRoot: path.join(os.tmpdir(), 'ledgerdesk-electron-cache')
     }
