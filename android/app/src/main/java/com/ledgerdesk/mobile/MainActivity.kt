@@ -1731,12 +1731,12 @@ fun ThemesStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("LedgerDesk Preview", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Text("Custom Palette Preview", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                         Box(Modifier.size(10.dp).clip(CircleShape).background(highlight))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Sample Balance", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("₹ 1,24,500", color = text, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(90.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(text.copy(alpha = 0.75f)))
+                        Box(Modifier.width(34.dp).height(14.dp).clip(RoundedCornerShape(4.dp)).background(highlight))
                     }
                 }
 
@@ -1809,14 +1809,14 @@ fun ThemesStudioScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(Modifier.size(8.dp).clip(CircleShape).background(theme.gold))
-                                        Text("PRIME", fontSize = 7.sp, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                        Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.55f)))
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("₹1,24,500", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = theme.ink)
+                                        Box(Modifier.width(46.dp).height(7.dp).clip(RoundedCornerShape(3.dp)).background(theme.ink.copy(alpha = 0.72f)))
                                         Text(
                                             if (theme.isDark) "DARK" else "LIGHT",
                                             fontSize = 7.sp,

@@ -130,12 +130,12 @@ function themesStudioPage() {
         '<div class="theme-mini-preview" style="background:' + escapeHtml(theme.vars['--canvas']) + '">' +
           '<div class="theme-mini-bar" style="background:linear-gradient(90deg,' + escapeHtml(theme.vars['--navy-dark']) + ',' + escapeHtml(theme.vars['--navy']) + ')">' +
             '<span class="theme-mini-dot" style="background:' + escapeHtml(theme.vars['--gold']) + '"></span>' +
-            '<span style="font-size:8px;color:#fff;font-weight:700">LEDGERDESK</span>' +
+            '<span style="width:36px;height:5px;border-radius:3px;background:rgba(255,255,255,0.45)"></span>' +
           '</div>' +
           '<div class="theme-mini-body">' +
-            '<div class="theme-mini-card" style="background:' + escapeHtml(theme.vars['--surface']) + ';color:' + escapeHtml(theme.vars['--ink']) + ';border:1px solid ' + escapeHtml(theme.vars['--line']) + '">' +
-              '<span>₹ 1,24,500</span>' +
-              '<span style="padding:1px 5px;border-radius:3px;background:' + escapeHtml(theme.vars['--gold']) + ';color:#152847;font-size:8px">Dr</span>' +
+            '<div class="theme-mini-card" style="background:' + escapeHtml(theme.vars['--surface']) + ';border:1px solid ' + escapeHtml(theme.vars['--line']) + '">' +
+              '<span style="width:52%;height:6px;border-radius:3px;background:' + escapeHtml(theme.vars['--ink']) + ';opacity:0.75"></span>' +
+              '<span style="width:18px;height:10px;border-radius:3px;background:' + escapeHtml(theme.vars['--gold']) + '"></span>' +
             '</div>' +
           '</div>' +
         '</div>' +
