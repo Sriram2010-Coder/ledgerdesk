@@ -1081,9 +1081,9 @@ fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Un
                 ) {
                     Text(meta.first, fontSize = 20.sp)
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(meta.second, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
-                    Text(meta.third, fontSize = 11.sp, color = TallyColors.Muted)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(meta.second, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Ink)
+                    Text(meta.third, fontSize = 12.sp, color = TallyColors.Muted)
                 }
                 Text("→", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentLink)
             }
@@ -1139,10 +1139,10 @@ fun FinalAccountsScreen(snapshot: WorkspaceSnapshot) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (active) TallyColors.Navy else Color.Transparent)
                         .clickable { sectionTab = idx }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted)
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted)
                 }
             }
         }

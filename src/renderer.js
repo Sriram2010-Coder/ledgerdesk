@@ -956,36 +956,18 @@ function profitAndLossReport() {
   };
 
   const gp = report.grossProfitMinor ?? (report.netProfitMinor || 0);
-  const tradingDr = report.tradingExpenses || [];
-  const tradingCr = report.tradingIncome || [];
-  const tradingDrTotal = (report.tradingExpenseTotalMinor || 0) + (gp > 0 ? gp : 0);
-  const tradingCrTotal = (report.tradingIncomeTotalMinor || 0) + (gp < 0 ? Math.abs(gp) : 0);
-  const gpCarryDownDr = gp >= 0
-    ? '<tr class="statement-total"><td>Gross Profit c/d</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
-    : '';
-  const gpCarryDownCr = gp < 0
-    ? '<tr class="statement-total"><td>Gross Loss c/d</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
-    : '';
-
   const indDr = report.indirectExpenses || report.expenses || [];
   const indCr = report.indirectIncome || report.income || [];
   const gpBroughtDownCr = gp >= 0
-    ? '<tr class="statement-total"><td>Gross Profit b/d</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
+    ? '<tr class="statement-total"><td>Gross Profit b/d (From Trading A/c)</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
     : '';
   const gpBroughtDownDr = gp < 0
-    ? '<tr class="statement-total"><td>Gross Loss b/d</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
+    ? '<tr class="statement-total"><td>Gross Loss b/d (From Trading A/c)</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
     : '';
   const plDrTotal = (report.indirectExpenseTotalMinor ?? report.expenseTotalMinor ?? 0) + (gp < 0 ? Math.abs(gp) : 0);
   const plCrTotal = (report.indirectIncomeTotalMinor ?? report.incomeTotalMinor ?? 0) + (gp > 0 ? gp : 0);
 
-  return '<div class="section-toolbar"><span>Trading &amp; Profit &amp; Loss A/c · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
-    '<div class="eyebrow" style="margin:6px 0">1. TRADING ACCOUNT (DIRECT INCOMES &amp; EXPENSES)</div>' +
-    '<div class="tally-t-report">' +
-      section('Particulars (Purchases &amp; Direct Expenses / Dr)', tradingDr, 'Total', tradingDrTotal, gpCarryDownDr) +
-      section('Particulars (Sales &amp; Direct Incomes / Cr)', tradingCr, 'Total', tradingCrTotal, gpCarryDownCr) +
-    '</div>' +
-    '<section class="panel profit-total" style="margin-bottom:14px"><span>Gross Profit / (Loss) — Trading Account</span><strong>' + inrFromMinor(gp) + '</strong></section>' +
-    '<div class="eyebrow" style="margin:6px 0">2. PROFIT &amp; LOSS ACCOUNT (INDIRECT INCOMES &amp; EXPENSES)</div>' +
+  return '<div class="section-toolbar"><span>Profit &amp; Loss Account · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
     '<div class="tally-t-report">' +
       section('Particulars (Indirect Expenses / Dr)', indDr, 'Total', plDrTotal, gpBroughtDownDr) +
       section('Particulars (Indirect Incomes / Cr)', indCr, 'Total', plCrTotal, gpBroughtDownCr) +
