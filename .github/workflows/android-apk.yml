@@ -3,6 +3,9 @@ name: Build Android APK (Manual)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -23,7 +26,15 @@ jobs:
       - name: Build Android Debug APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Prepare Release APK Name
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk LedgerDesk-android-1.3.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ledgerdesk-android-latest
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: LedgerDesk-android-1.3.0.apk
+      - name: Attach APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.3.0
+          name: LedgerDesk v1.3.0
+          files: LedgerDesk-android-1.3.0.apk
