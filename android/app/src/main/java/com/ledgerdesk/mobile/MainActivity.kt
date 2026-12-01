@@ -1110,16 +1110,16 @@ fun FinalAccountsScreen(snapshot: WorkspaceSnapshot) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(if (gp >= 0L) "GROSS PROFIT" else "GROSS LOSS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
-                Text(formatInr(kotlin.math.abs(gp)), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+                Text(if (gp >= 0L) "GROSS PROFIT" else "GROSS LOSS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(kotlin.math.abs(gp)), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (snapshot.netProfitMinor >= 0L) "NET PROFIT" else "NET LOSS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
-                Text(formatInr(kotlin.math.abs(snapshot.netProfitMinor)), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+                Text(if (snapshot.netProfitMinor >= 0L) "NET PROFIT" else "NET LOSS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(kotlin.math.abs(snapshot.netProfitMinor)), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text("ASSETS TOTAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
-                Text(formatInr(snapshot.assetTotalMinor), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+                Text("ASSETS TOTAL", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(snapshot.assetTotalMinor), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
             }
         }
 

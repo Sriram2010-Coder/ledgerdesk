@@ -1206,31 +1206,31 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   margin-bottom: 14px;
 }
 .fa-kpi-card {
-  padding: 14px 16px;
+  padding: 16px 18px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
   color: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 .fa-kpi-card small {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   color: var(--gold);
   text-transform: uppercase;
 }
 .fa-kpi-card strong {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
 }
 .fa-kpi-card span {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.86);
 }
 .fa-segment-bar {
   display: flex;
@@ -1243,12 +1243,13 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface-soft);
 }
 .fa-segment-btn {
-  padding: 7px 14px;
+  flex: 1 1 180px;
+  padding: 11px 16px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 .fa-segment-btn.active {
@@ -1266,21 +1267,28 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: var(--ice-soft);
   border-bottom: 1px solid var(--line);
 }
 .fa-section-header h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 800;
   color: var(--accent-ink);
 }
 .fa-section-header span {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--accent-link);
 }
+.fa-section-card .section-toolbar { font-size: 13px; margin-bottom: 10px; }
+.fa-section-card .tally-t-col-head { font-size: 13px; padding: 9px 12px; }
+.fa-section-card .tally-t-col table td,
+.fa-section-card .tally-t-col table th { font-size: 13.5px; padding: 9px 12px; }
+.fa-section-card .ledger-group { font-size: 12px; }
+.fa-section-card .profit-total { font-size: 14px; padding: 12px 16px; }
+.fa-section-card .profit-total strong { font-size: 17px; }
 @media (max-width: 780px) {
   .final-accounts-hero { grid-template-columns: 1fr; }
 }

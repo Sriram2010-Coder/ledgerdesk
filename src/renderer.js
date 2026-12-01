@@ -232,7 +232,7 @@ function navigateGoTo(command) {
     state.bankReconLedgerId = state.bankReconLedgerId || state.workspace.ledgers.find((ledger) => ledger.group_name === 'Bank Accounts')?.id || '';
   }
   if (command === 'sync-center') state.view = 'syncCenter';
-  if (command === 'final-accounts') { state.view = 'finalAccounts'; state.faTab = state.faTab || 'all'; render(); return; }
+  if (command === 'final-accounts') { state.view = 'finalAccounts'; state.faTab = (state.faTab && state.faTab !== 'all') ? state.faTab : 'trading'; render(); return; }
   if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
     'trial-balance': 'trialBalance', 'trading-account': 'tradingAccount', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
@@ -882,7 +882,7 @@ function finalAccountsPage() {
   const bs = state.workspace.balanceSheet || {};
   const gp = pl.grossProfitMinor ?? 0;
   const np = pl.netProfitMinor ?? 0;
-  const tab = state.faTab || 'all';
+  const tab = (state.faTab && state.faTab !== 'all') ? state.faTab : 'trading';
 
   const hero = '<div class="final-accounts-hero">' +
     '<div class="fa-kpi-card"><small>1. Trading Result</small><strong>' + inrFromMinor(gp) + '</strong><span>' + (gp >= 0 ? 'Gross Profit c/d' : 'Gross Loss c/d') + '</span></div>' +
@@ -891,23 +891,20 @@ function finalAccountsPage() {
   '</div>';
 
   const tabs = [
-    ['all', 'All Final Accounts'],
     ['trading', '1. Trading Account'],
     ['pl', '2. Profit & Loss A/c'],
     ['bs', '3. Balance Sheet']
   ].map(([k, label]) => '<button type="button" class="fa-segment-btn' + (tab === k ? ' active' : '') + '" data-action="set-fa-tab" data-tab="' + k + '">' + label + '</button>').join('');
 
   const wrapCard = (title, badge, bodyHtml) =>
-    '<section class="fa-section-card"><div class="fa-section-header"><h3>' + title + '</h3><span>' + badge + '</span></div><div style="padding:12px">' + bodyHtml + '</div></section>';
+    '<section class="fa-section-card"><div class="fa-section-header"><h3>' + title + '</h3><span>' + badge + '</span></div><div style="padding:14px">' + bodyHtml + '</div></section>';
 
   let body = '';
-  if (tab === 'all' || tab === 'trading') {
+  if (tab === 'trading') {
     body += wrapCard('1. Trading Account', 'Gross Profit: ' + inrFromMinor(gp), tradingAccountReport());
-  }
-  if (tab === 'all' || tab === 'pl') {
+  } else if (tab === 'pl') {
     body += wrapCard('2. Profit & Loss Account', 'Net Profit: ' + inrFromMinor(np), profitAndLossReport());
-  }
-  if (tab === 'all' || tab === 'bs') {
+  } else {
     body += wrapCard('3. Balance Sheet', 'Assets: ' + inrFromMinor(bs.assetTotalMinor || 0), balanceSheetReport());
   }
 
