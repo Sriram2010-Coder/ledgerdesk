@@ -700,8 +700,11 @@ class LedgerDatabase {
         costCentres: [], currencies: [], stockGroups: [], recurringTemplates: [], voucherNumbering: [], budgets: [],
         gstStates: GST_STATES, recentVouchers: [], trialBalance: [],
         trialBalanceTotals: { debits: 0, credits: 0 }, totals: { vouchers: 0, debits: 0, credits: 0 },
-        profitAndLoss: { income: [], expenses: [], incomeTotalMinor: 0, expenseTotalMinor: 0, netProfitMinor: 0 },
-        tradingAccount: { debits: [], credits: [], debitTotalMinor: 0, creditTotalMinor: 0, grossProfitMinor: 0 },
+        profitAndLoss: {
+          income: [], expenses: [], incomeTotalMinor: 0, expenseTotalMinor: 0, netProfitMinor: 0,
+          tradingIncome: [], tradingExpenses: [], tradingIncomeTotalMinor: 0, tradingExpenseTotalMinor: 0, grossProfitMinor: 0,
+          indirectIncome: [], indirectExpenses: [], indirectIncomeTotalMinor: 0, indirectExpenseTotalMinor: 0
+        },
         balanceSheet: { assets: [], liabilities: [], assetTotalMinor: 0, liabilityTotalMinor: 0, netProfitMinor: 0, differenceMinor: 0 },
         reportRange: { from: null, to: null }
       };
@@ -849,6 +852,17 @@ class LedgerDatabase {
     const incomeTotalMinor = income.reduce((sum, row) => sum + row.amount_minor, 0);
     const expenseTotalMinor = expenses.reduce((sum, row) => sum + row.amount_minor, 0);
     const netProfitMinor = incomeTotalMinor - expenseTotalMinor;
+    const TRADING_INCOME_GROUPS = new Set(['Sales Accounts', 'Direct Incomes']);
+    const TRADING_EXPENSE_GROUPS = new Set(['Purchase Accounts', 'Direct Expenses']);
+    const tradingIncome = income.filter((r) => TRADING_INCOME_GROUPS.has(r.group_name));
+    const tradingExpenses = expenses.filter((r) => TRADING_EXPENSE_GROUPS.has(r.group_name));
+    const tradingIncomeTotalMinor = tradingIncome.reduce((s, r) => s + r.amount_minor, 0);
+    const tradingExpenseTotalMinor = tradingExpenses.reduce((s, r) => s + r.amount_minor, 0);
+    const grossProfitMinor = tradingIncomeTotalMinor - tradingExpenseTotalMinor;
+    const indirectIncome = income.filter((r) => !TRADING_INCOME_GROUPS.has(r.group_name));
+    const indirectExpenses = expenses.filter((r) => !TRADING_EXPENSE_GROUPS.has(r.group_name));
+    const indirectIncomeTotalMinor = indirectIncome.reduce((s, r) => s + r.amount_minor, 0);
+    const indirectExpenseTotalMinor = indirectExpenses.reduce((s, r) => s + r.amount_minor, 0);
     const lifetimeIncomeMinor = rawBalances
       .filter((row) => INCOME_GROUPS.has(row.group_name))
       .reduce((sum, row) => sum + Number(row.activity_credits) - Number(row.activity_debits), 0);
@@ -869,27 +883,10 @@ class LedgerDatabase {
     if (accumulatedEarningsMinor) liabilities.push({ id: 'accumulated-result', name: 'Accumulated earnings', group_name: 'Retained earnings', amount_minor: accumulatedEarningsMinor });
     const assetTotalMinor = assets.reduce((sum, row) => sum + row.amount_minor, 0);
     const liabilityTotalMinor = liabilities.reduce((sum, row) => sum + row.amount_minor, 0);
-    const profitAndLoss = { income, expenses, incomeTotalMinor, expenseTotalMinor, netProfitMinor };
-    const TRADING_DEBIT_GROUPS = new Set(['Purchase Accounts', 'Direct Expenses']);
-    const TRADING_CREDIT_GROUPS = new Set(['Sales Accounts', 'Direct Incomes']);
-    const openingStockMinor = stockSummary.reduce((sum, item) => sum + Number(item.opening_value_minor || 0), 0);
-    const closingStockMinor = stockSummary.reduce((sum, item) => sum + Number(item.closing_value_minor ?? item.opening_value_minor ?? 0), 0);
-    const tradingDebits = [
-      ...(openingStockMinor ? [{ id: 'opening-stock', name: 'Opening Stock', group_name: 'Stock-in-Hand', amount_minor: openingStockMinor }] : []),
-      ...expenses.filter((row) => TRADING_DEBIT_GROUPS.has(row.group_name))
-    ];
-    const tradingCredits = [
-      ...income.filter((row) => TRADING_CREDIT_GROUPS.has(row.group_name)),
-      ...(closingStockMinor ? [{ id: 'closing-stock', name: 'Closing Stock', group_name: 'Stock-in-Hand', amount_minor: closingStockMinor }] : [])
-    ];
-    const tradingDebitTotalMinor = tradingDebits.reduce((sum, row) => sum + row.amount_minor, 0);
-    const tradingCreditTotalMinor = tradingCredits.reduce((sum, row) => sum + row.amount_minor, 0);
-    const tradingAccount = {
-      debits: tradingDebits,
-      credits: tradingCredits,
-      debitTotalMinor: tradingDebitTotalMinor,
-      creditTotalMinor: tradingCreditTotalMinor,
-      grossProfitMinor: tradingCreditTotalMinor - tradingDebitTotalMinor
+    const profitAndLoss = {
+      income, expenses, incomeTotalMinor, expenseTotalMinor, netProfitMinor,
+      tradingIncome, tradingExpenses, tradingIncomeTotalMinor, tradingExpenseTotalMinor, grossProfitMinor,
+      indirectIncome, indirectExpenses, indirectIncomeTotalMinor, indirectExpenseTotalMinor
     };
     const balanceSheet = {
       assets, liabilities, assetTotalMinor, liabilityTotalMinor, netProfitMinor: accumulatedEarningsMinor,
@@ -899,7 +896,7 @@ class LedgerDatabase {
       companies, activeCompany, ledgers, parties, items, stockSummary, openBills, orders, fulfillmentDocuments,
       costCentres, currencies, stockGroups, recurringTemplates, voucherNumbering, budgets,
       gstStates: GST_STATES, recentVouchers, trialBalance, trialBalanceTotals, totals,
-      profitAndLoss, tradingAccount, balanceSheet, reportRange: { from: reportFrom, to: asAtDate }
+      profitAndLoss, balanceSheet, reportRange: { from: reportFrom, to: asAtDate }
     };
   }
 

@@ -67,7 +67,7 @@ enum class AppTab(val label: String, val icon: String) {
 enum class SubPage(val title: String) {
     NONE(""),
     BALANCE_SHEET("Balance Sheet"),
-    PROFIT_AND_LOSS("Profit & Loss A/c"),
+    PROFIT_AND_LOSS("Trading & Profit & Loss A/c"),
     TRIAL_BALANCE("Trial Balance"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
@@ -381,16 +381,7 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                         summaryLabel = "Balance Difference",
                         summaryValue = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
                     )
-                    SubPage.PROFIT_AND_LOSS -> StatementDetailScreen(
-                        tabA = "Income",
-                        tabB = "Expenses",
-                        rowsA = snapshot.incomeRows,
-                        rowsB = snapshot.expenseRows,
-                        totalA = snapshot.incomeTotalMinor,
-                        totalB = snapshot.expenseTotalMinor,
-                        summaryLabel = "Net Profit / (Loss)",
-                        summaryValue = snapshot.netProfitMinor
-                    )
+                    SubPage.PROFIT_AND_LOSS -> TradingAndPLDetailScreen(snapshot)
                     SubPage.TRIAL_BALANCE -> TrialBalanceDetailScreen(snapshot)
                     SubPage.STOCK_SUMMARY -> StockDetailScreen(snapshot.stockSummary)
                     SubPage.RATIO_ANALYSIS -> RatiosDetailScreen(snapshot)
@@ -1069,7 +1060,7 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
 fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
     val reports = listOf(
         Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
-        Triple("📈", "Profit & Loss A/c", "Income, Expenses & Net Profit") to SubPage.PROFIT_AND_LOSS,
+        Triple("📈", "Trading & Profit & Loss A/c", "Gross Profit, Direct & Indirect Accounts") to SubPage.PROFIT_AND_LOSS,
         Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
         Triple("📦", "Stock Summary", "${snapshot.stockSummary.size} Inventory Items") to SubPage.STOCK_SUMMARY,
         Triple("🎯", "Ratio Analysis", "Working Capital & Profitability") to SubPage.RATIO_ANALYSIS,
@@ -1107,6 +1098,94 @@ fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Un
                     Text(meta.third, fontSize = 11.sp, color = TallyColors.Muted)
                 }
                 Text("→", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TallyColors.AccentLink)
+            }
+        }
+    }
+}
+
+@Composable
+fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot) {
+    var sectionTab by remember { mutableStateOf(0) } // 0 = Trading Account, 1 = Profit & Loss A/c
+    val gp = snapshot.grossProfitMinor
+    val tradingDr = if (gp >= 0L) snapshot.tradingExpenseRows + StatementRow("gp-cd", "Gross Profit c/d", "Trading Result", gp) else snapshot.tradingExpenseRows
+    val tradingCr = if (gp < 0L) snapshot.tradingIncomeRows + StatementRow("gl-cd", "Gross Loss c/d", "Trading Result", -gp) else snapshot.tradingIncomeRows
+    val plDr = if (gp < 0L) listOf(StatementRow("gl-bd", "Gross Loss b/d", "From Trading A/c", -gp)) + snapshot.indirectExpenseRows else snapshot.indirectExpenseRows
+    val plCr = if (gp >= 0L) listOf(StatementRow("gp-bd", "Gross Profit b/d", "From Trading A/c", gp)) + snapshot.indirectIncomeRows else snapshot.indirectIncomeRows
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.horizontalGradient(listOf(TallyColors.NavyDark, TallyColors.Navy)))
+                .padding(14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text("GROSS PROFIT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(gp), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("NET PROFIT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(snapshot.netProfitMinor), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(TallyColors.IceSoft)
+                .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
+                .padding(4.dp)
+        ) {
+            listOf("Trading Account", "Profit & Loss A/c").forEachIndexed { idx, label ->
+                val active = sectionTab == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) TallyColors.Navy else Color.Transparent)
+                        .clickable { sectionTab = idx }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted)
+                }
+            }
+        }
+
+        val drRows = if (sectionTab == 0) tradingDr else plDr
+        val crRows = if (sectionTab == 0) tradingCr else plCr
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Text("DEBIT (EXPENSES / PURCHASES)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Red) }
+            items(drRows) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TallyColors.SurfaceAlt).border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp)).padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(row.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text(formatInr(row.amountMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                }
+            }
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text("CREDIT (INCOME / SALES)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Green)
+            }
+            items(crRows) { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TallyColors.SurfaceAlt).border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp)).padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(row.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(row.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text(formatInr(row.amountMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                }
             }
         }
     }

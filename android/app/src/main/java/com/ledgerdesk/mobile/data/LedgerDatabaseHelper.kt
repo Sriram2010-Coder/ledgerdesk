@@ -89,10 +89,10 @@ data class WorkspaceSnapshot(
     val liabilityTotalMinor: Long,
     val stockSummary: List<StockSummaryRow>,
     val currencies: List<CurrencyRow> = emptyList(),
-    val tradingDebitRows: List<StatementRow> = emptyList(),
-    val tradingCreditRows: List<StatementRow> = emptyList(),
-    val tradingDebitTotalMinor: Long = 0L,
-    val tradingCreditTotalMinor: Long = 0L,
+    val tradingIncomeRows: List<StatementRow> = emptyList(),
+    val tradingExpenseRows: List<StatementRow> = emptyList(),
+    val indirectIncomeRows: List<StatementRow> = emptyList(),
+    val indirectExpenseRows: List<StatementRow> = emptyList(),
     val grossProfitMinor: Long = 0L
 )
 
@@ -438,6 +438,13 @@ class LedgerDatabaseHelper(private val context: Context) :
         val incomeTotal = incomeRows.sumOf { it.amountMinor }
         val expenseTotal = expenseRows.sumOf { it.amountMinor }
         val netProfit = incomeTotal - expenseTotal
+        val tradingInGroups = setOf("Sales Accounts", "Direct Incomes")
+        val tradingExGroups = setOf("Purchase Accounts", "Direct Expenses")
+        val tradingIncomeRows = incomeRows.filter { it.groupName in tradingInGroups }
+        val tradingExpenseRows = expenseRows.filter { it.groupName in tradingExGroups }
+        val indirectIncomeRows = incomeRows.filter { it.groupName !in tradingInGroups }
+        val indirectExpenseRows = expenseRows.filter { it.groupName !in tradingExGroups }
+        val grossProfit = tradingIncomeRows.sumOf { it.amountMinor } - tradingExpenseRows.sumOf { it.amountMinor }
 
         val assetRows = mutableListOf<StatementRow>()
         val liabilityRows = mutableListOf<StatementRow>()
@@ -489,24 +496,12 @@ class LedgerDatabaseHelper(private val context: Context) :
             currencies.add(0, CurrencyRow(baseId, activeCompany.currency, baseMeta.name, baseMeta.symbol, baseMeta.decimals, true, 10000L))
         }
 
-        val stockTotalMinor = stockSummary.sumOf { it.valueMinor }
-        val tradingDebitRows = buildList {
-            if (stockTotalMinor != 0L) add(StatementRow("opening-stock", "Opening Stock", "Stock-in-Hand", stockTotalMinor))
-            addAll(expenseRows.filter { it.groupName == "Purchase Accounts" || it.groupName == "Direct Expenses" })
-        }
-        val tradingCreditRows = buildList {
-            addAll(incomeRows.filter { it.groupName == "Sales Accounts" || it.groupName == "Direct Incomes" })
-            if (stockTotalMinor != 0L) add(StatementRow("closing-stock", "Closing Stock", "Stock-in-Hand", stockTotalMinor))
-        }
-        val tradingDebitTotal = tradingDebitRows.sumOf { it.amountMinor }
-        val tradingCreditTotal = tradingCreditRows.sumOf { it.amountMinor }
-        val grossProfit = tradingCreditTotal - tradingDebitTotal
-
         return WorkspaceSnapshot(
             companies, activeCompany, ledgers, recentVouchers, trialBalance,
             totalDebits, totalCredits, incomeRows, expenseRows, incomeTotal, expenseTotal, netProfit,
             assetRows, liabilityRows, assetRows.sumOf { it.amountMinor }, liabilityRows.sumOf { it.amountMinor },
-            stockSummary, currencies, tradingDebitRows, tradingCreditRows, tradingDebitTotal, tradingCreditTotal, grossProfit
+            stockSummary, currencies,
+            tradingIncomeRows, tradingExpenseRows, indirectIncomeRows, indirectExpenseRows, grossProfit
         )
     }
 

@@ -400,7 +400,7 @@ function dashboard() {
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Reports</div>' +
     tallyMenuItem('Balance Sheet', 'B', 'data-action="balance-sheet"') +
-    tallyMenuItem('Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
+    tallyMenuItem('Trading & Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
     tallyMenuItem('Stock Summary', 'S', 'data-action="stock-summary"') +
     tallyMenuItem('Ratio Analysis', 'R', 'data-action="ratio-analysis"') +
     tallyMenuItem('Display More Reports', 'D', 'data-view="moreReports"') +
@@ -876,15 +876,49 @@ function trialBalanceReport() {
 function profitAndLossReport() {
   const report = state.workspace.profitAndLoss;
   const range = state.workspace.reportRange || {};
-  const section = (title, rows, totalLabel, total) => {
+  const section = (title, rows, totalLabel, total, extraRowHtml = '') => {
     const body = rows.length
       ? rows.map((row) => '<tr class="gateway-company-row" data-action="drill-ledger" data-id="' + escapeHtml(row.id) + '" title="Click to view Account Ledger"><td>' + escapeHtml(row.name) + ' <small class="ledger-group">(' + escapeHtml(row.group_name) + ')</small></td><td class="numeric">' + inrFromMinor(row.amount_minor) + '</td></tr>').join('')
-      : emptyRow(2, 'No entries in this section.');
-    return '<div class="tally-t-col"><div class="tally-t-col-head"><span>' + title + '</span><span>Amount (₹)</span></div><table><tbody>' + body + '<tr class="statement-total"><td>' + totalLabel + '</td><td class="numeric">' + inrFromMinor(total) + '</td></tr></tbody></table></div>';
+      : (extraRowHtml ? '' : emptyRow(2, 'No entries in this section.'));
+    return '<div class="tally-t-col"><div class="tally-t-col-head"><span>' + title + '</span><span>Amount (₹)</span></div><table><tbody>' + body + extraRowHtml + '<tr class="statement-total"><td>' + totalLabel + '</td><td class="numeric">' + inrFromMinor(total) + '</td></tr></tbody></table></div>';
   };
-  return '<div class=\"section-toolbar\"><span>Financial year · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
-    '<div class=\"tally-t-report\">' + section('Particulars (Expenses / Dr)', report.expenses, 'Total', report.expenseTotalMinor) + section('Particulars (Income / Cr)', report.income, 'Total', report.incomeTotalMinor) + '</div>' +
-    '<section class=\"panel profit-total\"><span>Net Profit / (Loss) — Current Financial Year</span><strong>' + inrFromMinor(report.netProfitMinor) + '</strong></section>';
+
+  const gp = report.grossProfitMinor ?? (report.netProfitMinor || 0);
+  const tradingDr = report.tradingExpenses || [];
+  const tradingCr = report.tradingIncome || [];
+  const tradingDrTotal = (report.tradingExpenseTotalMinor || 0) + (gp > 0 ? gp : 0);
+  const tradingCrTotal = (report.tradingIncomeTotalMinor || 0) + (gp < 0 ? Math.abs(gp) : 0);
+  const gpCarryDownDr = gp >= 0
+    ? '<tr class="statement-total"><td>Gross Profit c/d</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
+    : '';
+  const gpCarryDownCr = gp < 0
+    ? '<tr class="statement-total"><td>Gross Loss c/d</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
+    : '';
+
+  const indDr = report.indirectExpenses || report.expenses || [];
+  const indCr = report.indirectIncome || report.income || [];
+  const gpBroughtDownCr = gp >= 0
+    ? '<tr class="statement-total"><td>Gross Profit b/d</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
+    : '';
+  const gpBroughtDownDr = gp < 0
+    ? '<tr class="statement-total"><td>Gross Loss b/d</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
+    : '';
+  const plDrTotal = (report.indirectExpenseTotalMinor ?? report.expenseTotalMinor ?? 0) + (gp < 0 ? Math.abs(gp) : 0);
+  const plCrTotal = (report.indirectIncomeTotalMinor ?? report.incomeTotalMinor ?? 0) + (gp > 0 ? gp : 0);
+
+  return '<div class="section-toolbar"><span>Trading &amp; Profit &amp; Loss A/c · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
+    '<div class="eyebrow" style="margin:6px 0">1. TRADING ACCOUNT (DIRECT INCOMES &amp; EXPENSES)</div>' +
+    '<div class="tally-t-report">' +
+      section('Particulars (Purchases &amp; Direct Expenses / Dr)', tradingDr, 'Total', tradingDrTotal, gpCarryDownDr) +
+      section('Particulars (Sales &amp; Direct Incomes / Cr)', tradingCr, 'Total', tradingCrTotal, gpCarryDownCr) +
+    '</div>' +
+    '<section class="panel profit-total" style="margin-bottom:14px"><span>Gross Profit / (Loss) — Trading Account</span><strong>' + inrFromMinor(gp) + '</strong></section>' +
+    '<div class="eyebrow" style="margin:6px 0">2. PROFIT &amp; LOSS ACCOUNT (INDIRECT INCOMES &amp; EXPENSES)</div>' +
+    '<div class="tally-t-report">' +
+      section('Particulars (Indirect Expenses / Dr)', indDr, 'Total', plDrTotal, gpBroughtDownDr) +
+      section('Particulars (Indirect Incomes / Cr)', indCr, 'Total', plCrTotal, gpBroughtDownCr) +
+    '</div>' +
+    '<section class="panel profit-total"><span>Net Profit / (Loss) — Current Financial Year</span><strong>' + inrFromMinor(report.netProfitMinor) + '</strong></section>';
 }
 
 function cashFlowReport() {
@@ -1097,7 +1131,7 @@ function reportsPage() {
   if (!company) return dashboard();
   const tabs = [
     ['trialBalance', 'Trial balance'], ['groupSummary', 'Group summary'], ['monthlySummary', 'Monthly summary'],
-    ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Profit & loss'],
+    ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Trading & P&L'],
     ['comparativePl', 'Comparative P&L'], ['balanceSheet', 'Balance sheet'], ['ratioAnalysis', 'Ratio analysis'],
     ['budgetReport', 'Budget variance'], ['costCentreReport', 'Cost centres'], ['gstSummary', 'GST summary'],
     ['stockSummary', 'Stock summary'], ['outstandings', 'Outstandings'], ['cashFlow', 'Cash flow']
