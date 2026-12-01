@@ -11,10 +11,18 @@ Prebuilt packages are published on the [**GitHub Releases**](https://github.com/
 | **macOS (M-Series / Apple Silicon)** | `arm64` | `LedgerDesk-darwin-arm64-*.zip` | Unzip and open `LedgerDesk.app` |
 | **macOS (Intel)** | `x64` | `LedgerDesk-darwin-x64-*.zip` | Unzip and open `LedgerDesk.app` |
 | **Windows (64-bit)** | `x64` | `LedgerDesk-win32-x64-*.zip` | Unzip and run `LedgerDesk.exe` |
+| **Android** | Universal APK | `app-debug.apk` (~8.7 MB) | Install on Android 8.0+ (`minSdk 26`) |
 
 ## Current build
 
 Version 1.3.0 builds on 1.2.0 and adds:
+
+- **Trading & Profit & Loss Account**: Complete Final Accounts separating the **Trading Account** (`Purchase Accounts`, `Direct Expenses`, `Sales Accounts`, `Direct Incomes`, **Gross Profit c/d → b/d**) from the **Profit & Loss Account** (`Indirect Expenses`, `Indirect Incomes`, **Net Profit / Loss**).
+- **Theme Studio (15 Themes + Custom Palette)**: Choose from 15 preset themes (**Tally Prime Blue**, **Authentic Tally Green**, **Emerald Green**, **Midnight Black**, **Tally Classic Teal**, **Charcoal Slate**, **Obsidian Green**, **Royal Indigo**, **Crimson Ledger**, **Warm Amber Paper**, **Ocean Cobalt**, **Plum Violet**, **Rosewood**, **Bronze Espresso**, **Nordic Frost**) or build your own **Custom Theme** color palette in **⚙ Settings → Themes**.
+- **Automatic Live World Currencies & Slide**: Automatically fetches up-to-date exchange rates for 160+ world currencies over the internet and displays a slow-gliding live currency slide on Desktop and Android.
+- **Redesigned Android App & Persistent Storage**: Modern Compose Material 3 UI with a gradient hero KPI card, floating pill bottom navigation, segmented Books & Reports views, and automatic backup/restore to `Documents/LedgerDesk/ledgerdesk.sqlite`.
+- **Wi-Fi & USB Tethering Sync**: Real-time sync between Desktop and Android (port `4789`), connected device listing, and portable `.sqlite` import/export inside **⚙ Settings → Sync**.
+- **Unified Electron Branding & Entrance Animation**: Consistent Electron atom icon across all four platforms with a multi-stage animated Electron atom launch sequence.
 
 - **Voucher numbering series** with configurable type-specific prefixes (`JRN`, `PMT`, `RCT`, `SAL`, `PUR`, `CNT`, `CRN`, `DRN`, `SJ`) and independent sequence counters.
 - **Cost centres** with hierarchical parent/child support, per-line voucher allocation, and a dated Cost Centre Report.
