@@ -28,7 +28,6 @@ const GO_TO_COMMANDS = [
   ['Cash/Bank Book', 'Review cash and bank receipts, payments, and balances', 'cash-bank-book'],
   ['Bank Reconciliation', 'Import a statement and match bank activity with posted entries', 'bank-reconciliation'],
   ['Trial Balance', 'Review ledger debit and credit balances', 'trial-balance'],
-  ['Trading Account', 'Opening stock, purchases, direct expenses, sales, and gross profit', 'trading-account'],
   ['Profit and Loss', 'Review income, expenses, and net result', 'profit-and-loss'],
   ['Balance Sheet', 'Review assets, liabilities, and equity', 'balance-sheet'],
   ['GST Summary', 'Review posted invoice tax totals', 'gst-summary'],
@@ -84,19 +83,72 @@ function renderThemeGrid() {
 }
 
 function openThemeDialog() {
-  renderThemeGrid();
-  if (window.getSavedCustomThemeConfig) {
-    const cfg = window.getSavedCustomThemeConfig();
-    if ($('#ct-header')) $('#ct-header').value = cfg.headerBg || '#194d27';
-    if ($('#ct-accent')) $('#ct-accent').value = cfg.accentBg || '#266b38';
-    if ($('#ct-highlight')) $('#ct-highlight').value = cfg.highlightBg || '#ffe066';
-    if ($('#ct-canvas')) $('#ct-canvas').value = cfg.canvasBg || '#f3faf4';
-    if ($('#ct-surface')) $('#ct-surface').value = cfg.surfaceBg || '#ffffff';
-    if ($('#ct-text')) $('#ct-text').value = cfg.textColor || '#14261a';
-    if ($('#ct-dark')) $('#ct-dark').checked = Boolean(cfg.isDark);
+  state.view = 'themes';
+  state.themeFilter = state.themeFilter || 'all';
+  render();
+}
+
+function themesStudioPage() {
+  const themes = window.LEDGERDESK_THEMES || [];
+  const currentId = window.getSavedLedgerDeskThemeId ? window.getSavedLedgerDeskThemeId() : 'tally-prime-blue';
+  const filter = state.themeFilter || 'all';
+  const cfg = window.getSavedCustomThemeConfig ? window.getSavedCustomThemeConfig() : {};
+
+  const tabs = [
+    ['all', 'All Themes (' + themes.length + ')'],
+    ['light', 'Light (' + themes.filter((t) => !t.isDark).length + ')'],
+    ['dark', 'Dark (' + themes.filter((t) => t.isDark).length + ')'],
+    ['custom', 'Custom Palette']
+  ].map(([id, label]) =>
+    '<button type="button" class="theme-tab-btn' + (filter === id ? ' active' : '') + '" data-action="set-theme-filter" data-filter="' + id + '">' + label + '</button>'
+  ).join('');
+
+  let contentHtml = '';
+  if (filter === 'custom') {
+    contentHtml = '<div class="custom-theme-box" style="margin-top:0">' +
+      '<h3>Custom Theme Color Palette</h3>' +
+      '<p>Pick your own colors for LedgerDesk and apply them live.</p>' +
+      '<div class="custom-palette-grid">' +
+        '<label class="palette-picker"><span>Top Header</span><input id="ct-header" type="color" value="' + escapeHtml(cfg.headerBg || '#194d27') + '"></label>' +
+        '<label class="palette-picker"><span>Accent / Menu</span><input id="ct-accent" type="color" value="' + escapeHtml(cfg.accentBg || '#266b38') + '"></label>' +
+        '<label class="palette-picker"><span>Highlight / Gold</span><input id="ct-highlight" type="color" value="' + escapeHtml(cfg.highlightBg || '#ffe066') + '"></label>' +
+        '<label class="palette-picker"><span>Background</span><input id="ct-canvas" type="color" value="' + escapeHtml(cfg.canvasBg || '#f3faf4') + '"></label>' +
+        '<label class="palette-picker"><span>Card Surface</span><input id="ct-surface" type="color" value="' + escapeHtml(cfg.surfaceBg || '#ffffff') + '"></label>' +
+        '<label class="palette-picker"><span>Text Color</span><input id="ct-text" type="color" value="' + escapeHtml(cfg.textColor || '#14261a') + '"></label>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink)"><input id="ct-dark" type="checkbox"' + (cfg.isDark ? ' checked' : '') + '> Dark Mode (light text on dark cards)</label>' +
+        '<button type="button" class="button button-primary" data-action="save-custom-theme">Apply Custom Theme</button>' +
+      '</div>' +
+    '</div>';
+  } else {
+    const visible = themes.filter((t) => filter === 'all' || (filter === 'dark' ? t.isDark : !t.isDark));
+    const cards = visible.map((theme) => {
+      const active = theme.id === currentId;
+      const badge = active ? 'Active' : (theme.isDark ? 'Dark' : 'Light');
+      return '<button type="button" class="theme-studio-card' + (active ? ' active' : '') + '" data-action="select-theme" data-theme-id="' + escapeHtml(theme.id) + '">' +
+        '<div class="theme-mini-preview" style="background:' + escapeHtml(theme.vars['--canvas']) + '">' +
+          '<div class="theme-mini-bar" style="background:linear-gradient(90deg,' + escapeHtml(theme.vars['--navy-dark']) + ',' + escapeHtml(theme.vars['--navy']) + ')">' +
+            '<span class="theme-mini-dot" style="background:' + escapeHtml(theme.vars['--gold']) + '"></span>' +
+            '<span style="font-size:8px;color:#fff;font-weight:700">LEDGERDESK</span>' +
+          '</div>' +
+          '<div class="theme-mini-body">' +
+            '<div class="theme-mini-card" style="background:' + escapeHtml(theme.vars['--surface']) + ';color:' + escapeHtml(theme.vars['--ink']) + ';border:1px solid ' + escapeHtml(theme.vars['--line']) + '">' +
+              '<span>₹ 1,24,500</span>' +
+              '<span style="padding:1px 5px;border-radius:3px;background:' + escapeHtml(theme.vars['--gold']) + ';color:#152847;font-size:8px">Dr</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="theme-card-head"><span class="theme-card-title">' + escapeHtml(theme.name) + '</span><span class="theme-badge">' + badge + '</span></div>' +
+        '<div class="theme-card-sub">' + escapeHtml(theme.subtitle) + '</div>' +
+      '</button>';
+    }).join('');
+    contentHtml = '<div class="theme-studio-grid">' + cards + '</div>';
   }
-  const dialog = $('#theme-dialog');
-  if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+
+  return heading('THEME STUDIO · 15 PRESETS + CUSTOM', 'Appearance & Themes', 'Preview and switch between classic Tally palettes, dark modes, or build your own custom theme.') +
+    '<div class="theme-studio-tabs">' + tabs + '</div>' +
+    contentHtml;
 }
 
 function inrFromMinor(value) {
@@ -183,7 +235,7 @@ function navigateGoTo(command) {
   if (command === 'sync-center') state.view = 'syncCenter';
   if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
-    'trial-balance': 'trialBalance', 'trading-account': 'tradingAccount', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
+    'trial-balance': 'trialBalance', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
     'gst-summary': 'gstSummary', 'stock-summary': 'stockSummary', 'cash-flow': 'cashFlow',
     'comparative-trial': 'comparativeTrial', 'comparative-pl': 'comparativePl',
     'budget-report': 'budgetReport', 'cost-centre-report': 'costCentreReport',
@@ -347,7 +399,6 @@ function dashboard() {
     tallyMenuItem('Mobile Sync & Guide', 'Z', 'data-action="sync-center"') +
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Reports</div>' +
-    tallyMenuItem('Trading Account', 'G', 'data-action="trading-account"') +
     tallyMenuItem('Balance Sheet', 'B', 'data-action="balance-sheet"') +
     tallyMenuItem('Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
     tallyMenuItem('Stock Summary', 'S', 'data-action="stock-summary"') +
@@ -822,25 +873,6 @@ function trialBalanceReport() {
     '<section class=\"panel table-panel\"><div class=\"table-wrap\"><table><thead><tr><th>LEDGER</th><th>GROUP</th><th class=\"numeric\">DEBIT (₹)</th><th class=\"numeric\">CREDIT (₹)</th></tr></thead><tbody>' + rows + '<tr class=\"statement-total\"><td colspan=\"2\">Total</td><td class=\"numeric\">' + inrFromMinor(totals.debits) + '</td><td class=\"numeric\">' + inrFromMinor(totals.credits) + '</td></tr></tbody></table></div></section>';
 }
 
-function tradingAccountReport() {
-  const report = state.workspace.tradingAccount || { debits: [], credits: [], debitTotalMinor: 0, creditTotalMinor: 0, grossProfitMinor: 0 };
-  const range = state.workspace.reportRange || {};
-  const section = (title, rows, totalLabel, total) => {
-    const body = rows.length
-      ? rows.map((row) => {
-        const drill = row.id && !['opening-stock', 'closing-stock'].includes(row.id)
-          ? ' class="gateway-company-row" data-action="drill-ledger" data-id="' + escapeHtml(row.id) + '" title="Click to view Account Ledger"'
-          : '';
-        return '<tr' + drill + '><td>' + escapeHtml(row.name) + ' <small class="ledger-group">(' + escapeHtml(row.group_name) + ')</small></td><td class="numeric">' + inrFromMinor(row.amount_minor) + '</td></tr>';
-      }).join('')
-      : emptyRow(2, 'No entries in this section.');
-    return '<div class="tally-t-col"><div class="tally-t-col-head"><span>' + title + '</span><span>Amount (₹)</span></div><table><tbody>' + body + '<tr class="statement-total"><td>' + totalLabel + '</td><td class="numeric">' + inrFromMinor(total) + '</td></tr></tbody></table></div>';
-  };
-  return '<div class=\"section-toolbar\"><span>Trading Account · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
-    '<div class=\"tally-t-report\">' + section('Particulars (Dr: Opening Stock, Purchases & Direct Exp.)', report.debits, 'Total', report.debitTotalMinor) + section('Particulars (Cr: Sales, Direct Inc. & Closing Stock)', report.credits, 'Total', report.creditTotalMinor) + '</div>' +
-    '<section class=\"panel profit-total\"><span>Gross Profit / (Loss) — Current Financial Year</span><strong>' + inrFromMinor(report.grossProfitMinor) + '</strong></section>';
-}
-
 function profitAndLossReport() {
   const report = state.workspace.profitAndLoss;
   const range = state.workspace.reportRange || {};
@@ -1065,14 +1097,12 @@ function reportsPage() {
   if (!company) return dashboard();
   const tabs = [
     ['trialBalance', 'Trial balance'], ['groupSummary', 'Group summary'], ['monthlySummary', 'Monthly summary'],
-    ['comparativeTrial', 'Comparative trial'], ['tradingAccount', 'Trading account'], ['profitAndLoss', 'Profit & loss'],
+    ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Profit & loss'],
     ['comparativePl', 'Comparative P&L'], ['balanceSheet', 'Balance sheet'], ['ratioAnalysis', 'Ratio analysis'],
     ['budgetReport', 'Budget variance'], ['costCentreReport', 'Cost centres'], ['gstSummary', 'GST summary'],
     ['stockSummary', 'Stock summary'], ['outstandings', 'Outstandings'], ['cashFlow', 'Cash flow']
   ].map(([key, title]) => '<button class=\"report-tab' + (state.report === key ? ' active' : '') + '\" data-report=\"' + key + '\">' + title + '</button>').join('');
-  const reportBody = state.report === 'tradingAccount'
-    ? tradingAccountReport()
-    : state.report === 'profitAndLoss'
+  const reportBody = state.report === 'profitAndLoss'
     ? profitAndLossReport()
     : state.report === 'groupSummary' ? groupSummaryReport()
       : state.report === 'monthlySummary' ? monthlySummaryReport()
@@ -1627,7 +1657,7 @@ function render() {
     ledgers: ledgersPage, masters: mastersPage, books: booksPage, reports: reportsPage,
     costCentres: costCentresPage, budgets: budgetsPage, currencies: currenciesPage,
     stockGroups: stockGroupsPage, recurring: recurringVouchersPage, numbering: voucherNumberingPage,
-    voucherSearch: voucherSearchPage
+    voucherSearch: voucherSearchPage, themes: themesStudioPage
   };
   $('#view').innerHTML = views[state.view]();
   if (state.view === 'voucherEntry') {
@@ -1653,7 +1683,8 @@ function render() {
     masters: 'Gateway > Masters', books: 'Gateway > Display > Account Books', reports: 'Gateway > Display > Reports',
     costCentres: 'Gateway > Cost Centres', budgets: 'Gateway > Budgets', currencies: 'Gateway > Currencies',
     stockGroups: 'Gateway > Stock Groups', recurring: 'Gateway > Recurring Vouchers',
-    numbering: 'Gateway > Voucher Numbering', voucherSearch: 'Gateway > Voucher Search'
+    numbering: 'Gateway > Voucher Numbering', voucherSearch: 'Gateway > Voucher Search',
+    themes: 'Settings > Theme Studio'
   };
   const labelText = pathNames[state.view] || 'Gateway of LedgerDesk';
   $('#status-path').textContent = labelText;
@@ -2481,7 +2512,7 @@ function bindEvents() {
     }
     if (action === 'run-shortcut') return runShortcut(actionButton.dataset.shortcut);
     if (action === 'go-to') return openGoTo();
-    if (['trial-balance', 'trading-account', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
+    if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
     if (action === 'open-settings') {
       const dialog = $('#settings-dialog');
@@ -2499,11 +2530,17 @@ function bindEvents() {
       return openThemeDialog();
     }
     if (action === 'open-themes') return openThemeDialog();
+    if (action === 'set-theme-filter') {
+      state.themeFilter = actionButton.dataset.filter || 'all';
+      render();
+      return;
+    }
     if (action === 'select-theme') {
       const themeId = actionButton.dataset.themeId;
       if (window.applyLedgerDeskTheme && themeId) {
         const applied = window.applyLedgerDeskTheme(themeId);
         renderThemeGrid();
+        render();
         notify('Theme switched to ' + applied.name);
       }
       return;
@@ -2521,6 +2558,7 @@ function bindEvents() {
         };
         window.saveCustomLedgerDeskTheme(cfg);
         renderThemeGrid();
+        render();
         notify('Custom theme applied!');
       }
       return;

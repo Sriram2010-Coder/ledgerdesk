@@ -66,13 +66,13 @@ enum class AppTab(val label: String, val icon: String) {
 
 enum class SubPage(val title: String) {
     NONE(""),
-    TRADING_ACCOUNT("Trading Account"),
     BALANCE_SHEET("Balance Sheet"),
     PROFIT_AND_LOSS("Profit & Loss A/c"),
     TRIAL_BALANCE("Trial Balance"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
     CURRENCIES("Live World Currencies"),
+    THEMES("Theme Studio"),
     SYNC("Sync & Device Storage")
 }
 
@@ -359,16 +359,6 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
         ) {
             if (subPage != SubPage.NONE) {
                 when (subPage) {
-                    SubPage.TRADING_ACCOUNT -> StatementDetailScreen(
-                        tabA = "Dr (Trading)",
-                        tabB = "Cr (Trading)",
-                        rowsA = snapshot.tradingDebitRows,
-                        rowsB = snapshot.tradingCreditRows,
-                        totalA = snapshot.tradingDebitTotalMinor,
-                        totalB = snapshot.tradingCreditTotalMinor,
-                        summaryLabel = "Gross Profit / (Loss)",
-                        summaryValue = snapshot.grossProfitMinor
-                    )
                     SubPage.BALANCE_SHEET -> StatementDetailScreen(
                         tabA = "Assets",
                         tabB = "Liabilities",
@@ -393,6 +383,33 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                     SubPage.STOCK_SUMMARY -> StockDetailScreen(snapshot.stockSummary)
                     SubPage.RATIO_ANALYSIS -> RatiosDetailScreen(snapshot)
                     SubPage.CURRENCIES -> CurrenciesDetailScreen(snapshot, currencySyncStatus)
+                    SubPage.THEMES -> ThemesStudioScreen(
+                        currentThemeId = TallyColors.currentThemeId,
+                        onSelectTheme = { theme ->
+                            TallyColors.applyTheme(theme.id)
+                            prefs.edit().putString("theme_id", theme.id).apply()
+                            toast("Theme: ${theme.name}")
+                        },
+                        initialDark = prefs.getBoolean("custom_is_dark", false),
+                        initialHeader = Color(prefs.getInt("custom_header", 0xFF194D27.toInt())),
+                        initialAccent = Color(prefs.getInt("custom_accent", 0xFF266B38.toInt())),
+                        initialHighlight = Color(prefs.getInt("custom_highlight", 0xFFFFE066.toInt())),
+                        initialBg = Color(prefs.getInt("custom_bg", 0xFFFFFFFF.toInt())),
+                        initialText = Color(prefs.getInt("custom_text", 0xFF14261A.toInt())),
+                        onApplyCustom = { isDark, header, accent, highlight, bg, text ->
+                            TallyColors.applyCustomTheme(isDark, header, accent, highlight, bg, text)
+                            prefs.edit()
+                                .putString("theme_id", "custom")
+                                .putBoolean("custom_is_dark", isDark)
+                                .putInt("custom_header", android.graphics.Color.argb((header.alpha * 255).toInt(), (header.red * 255).toInt(), (header.green * 255).toInt(), (header.blue * 255).toInt()))
+                                .putInt("custom_accent", android.graphics.Color.argb((accent.alpha * 255).toInt(), (accent.red * 255).toInt(), (accent.green * 255).toInt(), (accent.blue * 255).toInt()))
+                                .putInt("custom_highlight", android.graphics.Color.argb((highlight.alpha * 255).toInt(), (highlight.red * 255).toInt(), (highlight.green * 255).toInt(), (highlight.blue * 255).toInt()))
+                                .putInt("custom_bg", android.graphics.Color.argb((bg.alpha * 255).toInt(), (bg.red * 255).toInt(), (bg.green * 255).toInt(), (bg.blue * 255).toInt()))
+                                .putInt("custom_text", android.graphics.Color.argb((text.alpha * 255).toInt(), (text.red * 255).toInt(), (text.green * 255).toInt(), (text.blue * 255).toInt()))
+                                .apply()
+                            toast("Custom Theme Applied!")
+                        }
+                    )
                     SubPage.SYNC -> SyncAndStorageScreen(
                         host = syncHost,
                         onHostChange = {
@@ -518,7 +535,7 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
             },
             onOpenThemes = {
                 showSettings = false
-                showThemePicker = true
+                subPage = SubPage.THEMES
             },
             onDismiss = { showSettings = false }
         )
@@ -1039,7 +1056,6 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
 @Composable
 fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
     val reports = listOf(
-        Triple("🏭", "Trading Account", "Opening Stock, Purchases, Sales & Gross Profit") to SubPage.TRADING_ACCOUNT,
         Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
         Triple("📈", "Profit & Loss A/c", "Income, Expenses & Net Profit") to SubPage.PROFIT_AND_LOSS,
         Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
@@ -1634,6 +1650,198 @@ fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, onDismiss: 
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+}
+
+@Composable
+fun ThemesStudioScreen(
+    currentThemeId: String,
+    onSelectTheme: (com.ledgerdesk.mobile.ui.LedgerTheme) -> Unit,
+    initialDark: Boolean,
+    initialHeader: Color,
+    initialAccent: Color,
+    initialHighlight: Color,
+    initialBg: Color,
+    initialText: Color,
+    onApplyCustom: (Boolean, Color, Color, Color, Color, Color) -> Unit
+) {
+    var filter by remember { mutableStateOf("all") }
+    var isDark by remember { mutableStateOf(initialDark) }
+    var header by remember { mutableStateOf(initialHeader) }
+    var accent by remember { mutableStateOf(initialAccent) }
+    var highlight by remember { mutableStateOf(initialHighlight) }
+    var bg by remember { mutableStateOf(initialBg) }
+    var text by remember { mutableStateOf(initialText) }
+
+    val filters = listOf(
+        "all" to "All (${LEDGER_THEMES.size})",
+        "light" to "Light (${LEDGER_THEMES.count { !it.isDark }})",
+        "dark" to "Dark (${LEDGER_THEMES.count { it.isDark }})",
+        "custom" to "Custom Palette"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(filters) { (id, label) ->
+                val active = filter == id
+                Text(
+                    label,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) TallyColors.OnPrimary else TallyColors.Ink,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(if (active) TallyColors.Navy else TallyColors.SurfaceAlt)
+                        .border(1.dp, if (active) TallyColors.Navy else TallyColors.Line, RoundedCornerShape(99.dp))
+                        .clickable { filter = id }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        if (filter == "custom") {
+            val headerChoices = listOf(Color(0xFF194D27), Color(0xFF1D365D), Color(0xFF09090B), Color(0xFF7F1D1D), Color(0xFF312E81), Color(0xFF581C87), Color(0xFF78350F), Color(0xFF115E59))
+            val accentChoices = listOf(Color(0xFF266B38), Color(0xFF2A4B7C), Color(0xFF27272A), Color(0xFF991B1B), Color(0xFF4338CA), Color(0xFF7E22CE), Color(0xFF92400E), Color(0xFF0F766E))
+            val highlightChoices = listOf(Color(0xFFFFE066), Color(0xFFFACC15), Color(0xFFFDE047), Color(0xFFFFD166), Color(0xFF4ADE80), Color(0xFF38BDF8), Color(0xFFFB7185), Color(0xFFF59E0B))
+            val bgChoices = listOf(Color(0xFFFFFFFF), Color(0xFFF3FAF4), Color(0xFFF8FAFC), Color(0xFFFDF9EF), Color(0xFF09090B), Color(0xFF0B1120), Color(0xFF06110A), Color(0xFF140C09))
+            val textChoices = listOf(Color(0xFF14261A), Color(0xFF1A2433), Color(0xFF0F172A), Color(0xFF2E1D0D), Color(0xFFF4F4F5), Color(0xFFECFDF5), Color(0xFFF5EBE0), Color(0xFFE2E8F0))
+
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Live Custom Theme Preview
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(bg)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Brush.horizontalGradient(listOf(header, accent)))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("LedgerDesk Preview", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(highlight))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Sample Balance", color = text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("₹ 1,24,500", color = text, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Dark Mode", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Switch(
+                            checked = isDark,
+                            onCheckedChange = { checked ->
+                                isDark = checked
+                                if (checked) { bg = Color(0xFF09090B); text = Color(0xFFF4F4F5) }
+                                else { bg = Color(0xFFFFFFFF); text = Color(0xFF1A2433) }
+                            }
+                        )
+                    }
+                    PaletteRow("Top Header", headerChoices, header) { header = it }
+                    PaletteRow("Accent / Menu", accentChoices, accent) { accent = it }
+                    PaletteRow("Highlight / Gold", highlightChoices, highlight) { highlight = it }
+                    PaletteRow("Background", bgChoices, bg) { bg = it }
+                    PaletteRow("Text Color", textChoices, text) { text = it }
+                }
+
+                Button(
+                    onClick = { onApplyCustom(isDark, header, accent, highlight, bg, text) },
+                    colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text("Apply Custom Theme", color = TallyColors.OnPrimary, fontWeight = FontWeight.Bold) }
+            }
+        } else {
+            val visible = LEDGER_THEMES.filter { filter == "all" || (filter == "dark" && it.isDark) || (filter == "light" && !it.isDark) }
+            val pairs = visible.chunked(2)
+            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(pairs) { pair ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { theme ->
+                            val isActive = theme.id == currentThemeId
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (isActive) TallyColors.IceSoft else TallyColors.SurfaceAlt)
+                                    .border(if (isActive) 2.dp else 1.dp, if (isActive) TallyColors.AccentLink else TallyColors.Line, RoundedCornerShape(16.dp))
+                                    .clickable { onSelectTheme(theme) }
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // Mini App UI Mockup
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(theme.white)
+                                        .border(1.dp, theme.line, RoundedCornerShape(10.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(Brush.horizontalGradient(listOf(theme.navyDark, theme.navy)))
+                                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.size(8.dp).clip(CircleShape).background(theme.gold))
+                                        Text("PRIME", fontSize = 7.sp, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("₹1,24,500", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = theme.ink)
+                                        Text(
+                                            if (theme.isDark) "DARK" else "LIGHT",
+                                            fontSize = 7.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF152847),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .background(theme.gold)
+                                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TallyColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    if (isActive) Text("✓", color = TallyColors.AccentLink, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                }
+                                Text(theme.subtitle, fontSize = 10.sp, color = TallyColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
