@@ -67,7 +67,8 @@ enum class AppTab(val label: String, val icon: String) {
 enum class SubPage(val title: String) {
     NONE(""),
     BALANCE_SHEET("Balance Sheet"),
-    PROFIT_AND_LOSS("Trading & Profit & Loss A/c"),
+    TRADING_ACCOUNT("Trading Account"),
+    PROFIT_AND_LOSS("Profit & Loss A/c"),
     TRIAL_BALANCE("Trial Balance"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
@@ -381,7 +382,8 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                         summaryLabel = "Balance Difference",
                         summaryValue = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
                     )
-                    SubPage.PROFIT_AND_LOSS -> TradingAndPLDetailScreen(snapshot)
+                    SubPage.TRADING_ACCOUNT -> TradingAndPLDetailScreen(snapshot, initialTab = 0)
+                    SubPage.PROFIT_AND_LOSS -> TradingAndPLDetailScreen(snapshot, initialTab = 1)
                     SubPage.TRIAL_BALANCE -> TrialBalanceDetailScreen(snapshot)
                     SubPage.STOCK_SUMMARY -> StockDetailScreen(snapshot.stockSummary)
                     SubPage.RATIO_ANALYSIS -> RatiosDetailScreen(snapshot)
@@ -1060,7 +1062,8 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
 fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
     val reports = listOf(
         Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
-        Triple("📈", "Trading & Profit & Loss A/c", "Gross Profit, Direct & Indirect Accounts") to SubPage.PROFIT_AND_LOSS,
+        Triple("🏭", "Trading Account", "Purchases, Direct Expenses, Sales & Gross Profit") to SubPage.TRADING_ACCOUNT,
+        Triple("📈", "Profit & Loss A/c", "Gross Profit b/d, Indirect Accounts & Net Profit") to SubPage.PROFIT_AND_LOSS,
         Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
         Triple("📦", "Stock Summary", "${snapshot.stockSummary.size} Inventory Items") to SubPage.STOCK_SUMMARY,
         Triple("🎯", "Ratio Analysis", "Working Capital & Profitability") to SubPage.RATIO_ANALYSIS,
@@ -1104,8 +1107,8 @@ fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Un
 }
 
 @Composable
-fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot) {
-    var sectionTab by remember { mutableStateOf(0) } // 0 = Trading Account, 1 = Profit & Loss A/c
+fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
+    var sectionTab by remember(initialTab) { mutableStateOf(initialTab) } // 0 = Trading Account, 1 = Profit & Loss A/c
     val gp = snapshot.grossProfitMinor
     val tradingDr = if (gp >= 0L) snapshot.tradingExpenseRows + StatementRow("gp-cd", "Gross Profit c/d", "Trading Result", gp) else snapshot.tradingExpenseRows
     val tradingCr = if (gp < 0L) snapshot.tradingIncomeRows + StatementRow("gl-cd", "Gross Loss c/d", "Trading Result", -gp) else snapshot.tradingIncomeRows

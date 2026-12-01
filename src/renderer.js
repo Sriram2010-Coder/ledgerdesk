@@ -28,7 +28,8 @@ const GO_TO_COMMANDS = [
   ['Cash/Bank Book', 'Review cash and bank receipts, payments, and balances', 'cash-bank-book'],
   ['Bank Reconciliation', 'Import a statement and match bank activity with posted entries', 'bank-reconciliation'],
   ['Trial Balance', 'Review ledger debit and credit balances', 'trial-balance'],
-  ['Profit and Loss', 'Review income, expenses, and net result', 'profit-and-loss'],
+  ['Trading Account', 'Review purchases, direct expenses, sales, direct incomes, and gross profit', 'trading-account'],
+  ['Profit and Loss', 'Review indirect income, expenses, and net result', 'profit-and-loss'],
   ['Balance Sheet', 'Review assets, liabilities, and equity', 'balance-sheet'],
   ['GST Summary', 'Review posted invoice tax totals', 'gst-summary'],
   ['Cash Flow', 'Review monthly cash and bank movement', 'cash-flow'],
@@ -235,7 +236,7 @@ function navigateGoTo(command) {
   if (command === 'sync-center') state.view = 'syncCenter';
   if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
-    'trial-balance': 'trialBalance', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
+    'trial-balance': 'trialBalance', 'trading-account': 'tradingAccount', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
     'gst-summary': 'gstSummary', 'stock-summary': 'stockSummary', 'cash-flow': 'cashFlow',
     'comparative-trial': 'comparativeTrial', 'comparative-pl': 'comparativePl',
     'budget-report': 'budgetReport', 'cost-centre-report': 'costCentreReport',
@@ -400,7 +401,8 @@ function dashboard() {
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Reports</div>' +
     tallyMenuItem('Balance Sheet', 'B', 'data-action="balance-sheet"') +
-    tallyMenuItem('Trading & Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
+    tallyMenuItem('Trading Account', 'T', 'data-action="trading-account"') +
+    tallyMenuItem('Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
     tallyMenuItem('Stock Summary', 'S', 'data-action="stock-summary"') +
     tallyMenuItem('Ratio Analysis', 'R', 'data-action="ratio-analysis"') +
     tallyMenuItem('Display More Reports', 'D', 'data-view="moreReports"') +
@@ -873,6 +875,34 @@ function trialBalanceReport() {
     '<section class=\"panel table-panel\"><div class=\"table-wrap\"><table><thead><tr><th>LEDGER</th><th>GROUP</th><th class=\"numeric\">DEBIT (₹)</th><th class=\"numeric\">CREDIT (₹)</th></tr></thead><tbody>' + rows + '<tr class=\"statement-total\"><td colspan=\"2\">Total</td><td class=\"numeric\">' + inrFromMinor(totals.debits) + '</td><td class=\"numeric\">' + inrFromMinor(totals.credits) + '</td></tr></tbody></table></div></section>';
 }
 
+function tradingAccountReport() {
+  const report = state.workspace.profitAndLoss;
+  const range = state.workspace.reportRange || {};
+  const section = (title, rows, totalLabel, total, extraRowHtml = '') => {
+    const body = rows.length
+      ? rows.map((row) => '<tr class="gateway-company-row" data-action="drill-ledger" data-id="' + escapeHtml(row.id) + '" title="Click to view Account Ledger"><td>' + escapeHtml(row.name) + ' <small class="ledger-group">(' + escapeHtml(row.group_name) + ')</small></td><td class="numeric">' + inrFromMinor(row.amount_minor) + '</td></tr>').join('')
+      : (extraRowHtml ? '' : emptyRow(2, 'No entries in this section.'));
+    return '<div class="tally-t-col"><div class="tally-t-col-head"><span>' + title + '</span><span>Amount (₹)</span></div><table><tbody>' + body + extraRowHtml + '<tr class="statement-total"><td>' + totalLabel + '</td><td class="numeric">' + inrFromMinor(total) + '</td></tr></tbody></table></div>';
+  };
+  const gp = report.grossProfitMinor ?? 0;
+  const tradingDr = report.tradingExpenses || [];
+  const tradingCr = report.tradingIncome || [];
+  const tradingDrTotal = (report.tradingExpenseTotalMinor || 0) + (gp > 0 ? gp : 0);
+  const tradingCrTotal = (report.tradingIncomeTotalMinor || 0) + (gp < 0 ? Math.abs(gp) : 0);
+  const gpCarryDownDr = gp >= 0
+    ? '<tr class="statement-total"><td>Gross Profit c/d (Transferred to P&amp;L A/c)</td><td class="numeric">' + inrFromMinor(gp) + '</td></tr>'
+    : '';
+  const gpCarryDownCr = gp < 0
+    ? '<tr class="statement-total"><td>Gross Loss c/d (Transferred to P&amp;L A/c)</td><td class="numeric">' + inrFromMinor(Math.abs(gp)) + '</td></tr>'
+    : '';
+  return '<div class="section-toolbar"><span>Trading Account · ' + escapeHtml(formatDate(range.from)) + ' – ' + escapeHtml(formatDate(range.to)) + '</span></div>' +
+    '<div class="tally-t-report">' +
+      section('Particulars (Purchases &amp; Direct Expenses / Dr)', tradingDr, 'Total', tradingDrTotal, gpCarryDownDr) +
+      section('Particulars (Sales &amp; Direct Incomes / Cr)', tradingCr, 'Total', tradingCrTotal, gpCarryDownCr) +
+    '</div>' +
+    '<section class="panel profit-total"><span>Gross Profit / (Loss) — Current Financial Year</span><strong>' + inrFromMinor(gp) + '</strong></section>';
+}
+
 function profitAndLossReport() {
   const report = state.workspace.profitAndLoss;
   const range = state.workspace.reportRange || {};
@@ -1131,13 +1161,15 @@ function reportsPage() {
   if (!company) return dashboard();
   const tabs = [
     ['trialBalance', 'Trial balance'], ['groupSummary', 'Group summary'], ['monthlySummary', 'Monthly summary'],
-    ['comparativeTrial', 'Comparative trial'], ['profitAndLoss', 'Trading & P&L'],
+    ['comparativeTrial', 'Comparative trial'], ['tradingAccount', 'Trading account'], ['profitAndLoss', 'Profit & loss'],
     ['comparativePl', 'Comparative P&L'], ['balanceSheet', 'Balance sheet'], ['ratioAnalysis', 'Ratio analysis'],
     ['budgetReport', 'Budget variance'], ['costCentreReport', 'Cost centres'], ['gstSummary', 'GST summary'],
     ['stockSummary', 'Stock summary'], ['outstandings', 'Outstandings'], ['cashFlow', 'Cash flow']
   ].map(([key, title]) => '<button class=\"report-tab' + (state.report === key ? ' active' : '') + '\" data-report=\"' + key + '\">' + title + '</button>').join('');
-  const reportBody = state.report === 'profitAndLoss'
-    ? profitAndLossReport()
+  const reportBody = state.report === 'tradingAccount'
+    ? tradingAccountReport()
+    : state.report === 'profitAndLoss'
+      ? profitAndLossReport()
     : state.report === 'groupSummary' ? groupSummaryReport()
       : state.report === 'monthlySummary' ? monthlySummaryReport()
         : state.report === 'comparativeTrial' ? comparativeTrialBalanceReport()
@@ -2546,7 +2578,7 @@ function bindEvents() {
     }
     if (action === 'run-shortcut') return runShortcut(actionButton.dataset.shortcut);
     if (action === 'go-to') return openGoTo();
-    if (['trial-balance', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
+    if (['trial-balance', 'trading-account', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
     if (action === 'open-settings') {
       const dialog = $('#settings-dialog');
