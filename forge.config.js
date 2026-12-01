@@ -4,6 +4,14 @@ const path = require('node:path');
 module.exports = {
   packagerConfig: {
     asar: true,
+    ignore: [
+      /^\/out($|\/)/,
+      /^\/android($|\/)/,
+      /^\/\.git($|\/)/,
+      /^\/\.github($|\/)/,
+      /^\/2026-/,
+      /^\/.*\.md$/
+    ],
     appBundleId: 'com.ledgerdesk.desktop',
     executableName: 'LedgerDesk',
     icon: path.join(__dirname, 'assets', 'icon'),
