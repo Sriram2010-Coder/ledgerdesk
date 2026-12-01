@@ -28,9 +28,7 @@ const GO_TO_COMMANDS = [
   ['Cash/Bank Book', 'Review cash and bank receipts, payments, and balances', 'cash-bank-book'],
   ['Bank Reconciliation', 'Import a statement and match bank activity with posted entries', 'bank-reconciliation'],
   ['Trial Balance', 'Review ledger debit and credit balances', 'trial-balance'],
-  ['Trading Account', 'Review purchases, direct expenses, sales, direct incomes, and gross profit', 'trading-account'],
-  ['Profit and Loss', 'Review indirect income, expenses, and net result', 'profit-and-loss'],
-  ['Balance Sheet', 'Review assets, liabilities, and equity', 'balance-sheet'],
+  ['Final Accounts (Trading, P&L & Balance Sheet)', 'Combined Trading Account, Profit & Loss A/c, and Balance Sheet', 'final-accounts'],
   ['GST Summary', 'Review posted invoice tax totals', 'gst-summary'],
   ['Cash Flow', 'Review monthly cash and bank movement', 'cash-flow'],
   ['Stock Summary', 'Review item quantities and reorder levels', 'stock-summary'],
@@ -234,6 +232,7 @@ function navigateGoTo(command) {
     state.bankReconLedgerId = state.bankReconLedgerId || state.workspace.ledgers.find((ledger) => ledger.group_name === 'Bank Accounts')?.id || '';
   }
   if (command === 'sync-center') state.view = 'syncCenter';
+  if (command === 'final-accounts') { state.view = 'finalAccounts'; state.faTab = state.faTab || 'all'; render(); return; }
   if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
     'trial-balance': 'trialBalance', 'trading-account': 'tradingAccount', 'profit-and-loss': 'profitAndLoss', 'balance-sheet': 'balanceSheet',
@@ -400,6 +399,7 @@ function dashboard() {
     tallyMenuItem('Mobile Sync & Guide', 'Z', 'data-action="sync-center"') +
     '<div class="tally-menu-divider"></div>' +
     '<div class="tally-menu-section">Reports</div>' +
+    tallyMenuItem('Final Accounts', 'F', 'data-action="final-accounts"') +
     tallyMenuItem('Balance Sheet', 'B', 'data-action="balance-sheet"') +
     tallyMenuItem('Trading Account', 'T', 'data-action="trading-account"') +
     tallyMenuItem('Profit & Loss A/c', 'P', 'data-action="profit-and-loss"') +
@@ -873,6 +873,48 @@ function trialBalanceReport() {
     : emptyRow(4, 'Add an opening balance or post a voucher to see account balances.');
   return '<div class=\"section-toolbar\"><div class=\"report-summary\"><span>As at ' + escapeHtml(asAt) + '</span><span class=\"' + (balanced ? 'balance-ok' : 'status-cancelled') + '\">' + (balanced ? 'Balanced' : 'Difference found') + '</span></div><button class=\"button button-quiet\" data-action=\"export-vouchers\">Export voucher CSV</button></div>' +
     '<section class=\"panel table-panel\"><div class=\"table-wrap\"><table><thead><tr><th>LEDGER</th><th>GROUP</th><th class=\"numeric\">DEBIT (₹)</th><th class=\"numeric\">CREDIT (₹)</th></tr></thead><tbody>' + rows + '<tr class=\"statement-total\"><td colspan=\"2\">Total</td><td class=\"numeric\">' + inrFromMinor(totals.debits) + '</td><td class=\"numeric\">' + inrFromMinor(totals.credits) + '</td></tr></tbody></table></div></section>';
+}
+
+function finalAccountsPage() {
+  const company = state.workspace.activeCompany;
+  if (!company) return dashboard();
+  const pl = state.workspace.profitAndLoss || {};
+  const bs = state.workspace.balanceSheet || {};
+  const gp = pl.grossProfitMinor ?? 0;
+  const np = pl.netProfitMinor ?? 0;
+  const tab = state.faTab || 'all';
+
+  const hero = '<div class="final-accounts-hero">' +
+    '<div class="fa-kpi-card"><small>1. Trading Result</small><strong>' + inrFromMinor(gp) + '</strong><span>' + (gp >= 0 ? 'Gross Profit c/d' : 'Gross Loss c/d') + '</span></div>' +
+    '<div class="fa-kpi-card"><small>2. Profit &amp; Loss Result</small><strong>' + inrFromMinor(np) + '</strong><span>' + (np >= 0 ? 'Net Profit' : 'Net Loss') + '</span></div>' +
+    '<div class="fa-kpi-card"><small>3. Balance Sheet Total</small><strong>' + inrFromMinor(bs.assetTotalMinor || 0) + '</strong><span>' + (Math.abs(bs.differenceMinor || 0) < 1 ? 'Balanced ✓' : 'Diff: ' + inrFromMinor(bs.differenceMinor)) + '</span></div>' +
+  '</div>';
+
+  const tabs = [
+    ['all', 'All Final Accounts'],
+    ['trading', '1. Trading Account'],
+    ['pl', '2. Profit & Loss A/c'],
+    ['bs', '3. Balance Sheet']
+  ].map(([k, label]) => '<button type="button" class="fa-segment-btn' + (tab === k ? ' active' : '') + '" data-action="set-fa-tab" data-tab="' + k + '">' + label + '</button>').join('');
+
+  const wrapCard = (title, badge, bodyHtml) =>
+    '<section class="fa-section-card"><div class="fa-section-header"><h3>' + title + '</h3><span>' + badge + '</span></div><div style="padding:12px">' + bodyHtml + '</div></section>';
+
+  let body = '';
+  if (tab === 'all' || tab === 'trading') {
+    body += wrapCard('1. Trading Account', 'Gross Profit: ' + inrFromMinor(gp), tradingAccountReport());
+  }
+  if (tab === 'all' || tab === 'pl') {
+    body += wrapCard('2. Profit & Loss Account', 'Net Profit: ' + inrFromMinor(np), profitAndLossReport());
+  }
+  if (tab === 'all' || tab === 'bs') {
+    body += wrapCard('3. Balance Sheet', 'Assets: ' + inrFromMinor(bs.assetTotalMinor || 0), balanceSheetReport());
+  }
+
+  return heading('FINAL ACCOUNTS · COMBINED STATEMENT', 'Final Accounts', 'Trading Account, Profit & Loss A/c, and Balance Sheet for ' + company.name) +
+    hero +
+    '<div class="fa-segment-bar">' + tabs + '</div>' +
+    body;
 }
 
 function tradingAccountReport() {
@@ -1723,7 +1765,7 @@ function render() {
     ledgers: ledgersPage, masters: mastersPage, books: booksPage, reports: reportsPage,
     costCentres: costCentresPage, budgets: budgetsPage, currencies: currenciesPage,
     stockGroups: stockGroupsPage, recurring: recurringVouchersPage, numbering: voucherNumberingPage,
-    voucherSearch: voucherSearchPage, themes: themesStudioPage
+    voucherSearch: voucherSearchPage, themes: themesStudioPage, finalAccounts: finalAccountsPage
   };
   $('#view').innerHTML = views[state.view]();
   if (state.view === 'voucherEntry') {
@@ -1750,7 +1792,7 @@ function render() {
     costCentres: 'Gateway > Cost Centres', budgets: 'Gateway > Budgets', currencies: 'Gateway > Currencies',
     stockGroups: 'Gateway > Stock Groups', recurring: 'Gateway > Recurring Vouchers',
     numbering: 'Gateway > Voucher Numbering', voucherSearch: 'Gateway > Voucher Search',
-    themes: 'Settings > Theme Studio'
+    themes: 'Settings > Theme Studio', finalAccounts: 'Gateway > Final Accounts'
   };
   const labelText = pathNames[state.view] || 'Gateway of LedgerDesk';
   $('#status-path').textContent = labelText;
@@ -2578,7 +2620,7 @@ function bindEvents() {
     }
     if (action === 'run-shortcut') return runShortcut(actionButton.dataset.shortcut);
     if (action === 'go-to') return openGoTo();
-    if (['trial-balance', 'trading-account', 'profit-and-loss', 'balance-sheet', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
+    if (['trial-balance', 'trading-account', 'profit-and-loss', 'balance-sheet', 'final-accounts', 'gst-summary', 'stock-summary', 'cash-flow', 'cash-bank-book', 'bank-reconciliation', 'receivables', 'orders', 'fulfillment-documents', 'new-stock-journal', 'comparative-trial', 'comparative-pl', 'budget-report', 'cost-centre-report', 'day-book', 'account-ledger', 'gst-setup', 'ratio-analysis', 'group-summary', 'monthly-summary', 'sync-center'].includes(action)) return navigateGoTo(action);
     if (action === 'toggle-calc') return toggleCalculator();
     if (action === 'open-settings') {
       const dialog = $('#settings-dialog');
@@ -2598,6 +2640,11 @@ function bindEvents() {
     if (action === 'open-themes') return openThemeDialog();
     if (action === 'set-theme-filter') {
       state.themeFilter = actionButton.dataset.filter || 'all';
+      render();
+      return;
+    }
+    if (action === 'set-fa-tab') {
+      state.faTab = actionButton.dataset.tab || 'all';
       render();
       return;
     }

@@ -1197,6 +1197,93 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .sync-step p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
 
 
+/* Dedicated Final Accounts Interface */
+.final-accounts-hero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.fa-kpi-card {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.fa-kpi-card small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+.fa-kpi-card strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.fa-kpi-card span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.fa-segment-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.fa-segment-btn {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.fa-segment-btn.active {
+  background: var(--navy);
+  color: var(--on-primary);
+}
+.fa-section-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.fa-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--ice-soft);
+  border-bottom: 1px solid var(--line);
+}
+.fa-section-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+.fa-section-header span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-link);
+}
+@media (max-width: 780px) {
+  .final-accounts-hero { grid-template-columns: 1fr; }
+}
+
 /* Theme Studio Page */
 .theme-studio-tabs {
   display: flex;

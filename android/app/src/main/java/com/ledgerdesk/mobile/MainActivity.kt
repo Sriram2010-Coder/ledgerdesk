@@ -66,9 +66,7 @@ enum class AppTab(val label: String, val icon: String) {
 
 enum class SubPage(val title: String) {
     NONE(""),
-    BALANCE_SHEET("Balance Sheet"),
-    TRADING_ACCOUNT("Trading Account"),
-    PROFIT_AND_LOSS("Profit & Loss A/c"),
+    FINAL_ACCOUNTS("Final Accounts"),
     TRIAL_BALANCE("Trial Balance"),
     STOCK_SUMMARY("Stock Summary"),
     RATIO_ANALYSIS("Ratio Analysis"),
@@ -372,18 +370,7 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
         ) {
             if (subPage != SubPage.NONE) {
                 when (subPage) {
-                    SubPage.BALANCE_SHEET -> StatementDetailScreen(
-                        tabA = "Assets",
-                        tabB = "Liabilities",
-                        rowsA = snapshot.assetRows,
-                        rowsB = snapshot.liabilityRows,
-                        totalA = snapshot.assetTotalMinor,
-                        totalB = snapshot.liabilityTotalMinor,
-                        summaryLabel = "Balance Difference",
-                        summaryValue = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
-                    )
-                    SubPage.TRADING_ACCOUNT -> TradingAndPLDetailScreen(snapshot, initialTab = 0)
-                    SubPage.PROFIT_AND_LOSS -> TradingAndPLDetailScreen(snapshot, initialTab = 1)
+                    SubPage.FINAL_ACCOUNTS -> FinalAccountsScreen(snapshot)
                     SubPage.TRIAL_BALANCE -> TrialBalanceDetailScreen(snapshot)
                     SubPage.STOCK_SUMMARY -> StockDetailScreen(snapshot.stockSummary)
                     SubPage.RATIO_ANALYSIS -> RatiosDetailScreen(snapshot)
@@ -1061,9 +1048,7 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
 @Composable
 fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Unit) {
     val reports = listOf(
-        Triple("⚖️", "Balance Sheet", "Assets, Liabilities & Capital") to SubPage.BALANCE_SHEET,
-        Triple("🏭", "Trading Account", "Purchases, Direct Expenses, Sales & Gross Profit") to SubPage.TRADING_ACCOUNT,
-        Triple("📈", "Profit & Loss A/c", "Gross Profit b/d, Indirect Accounts & Net Profit") to SubPage.PROFIT_AND_LOSS,
+        Triple("📊", "Final Accounts", "Trading A/c, Profit & Loss & Balance Sheet") to SubPage.FINAL_ACCOUNTS,
         Triple("🧮", "Trial Balance", "Debit & Credit Ledger Totals") to SubPage.TRIAL_BALANCE,
         Triple("📦", "Stock Summary", "${snapshot.stockSummary.size} Inventory Items") to SubPage.STOCK_SUMMARY,
         Triple("🎯", "Ratio Analysis", "Working Capital & Profitability") to SubPage.RATIO_ANALYSIS,
@@ -1107,8 +1092,8 @@ fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Un
 }
 
 @Composable
-fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
-    var sectionTab by remember(initialTab) { mutableStateOf(initialTab) } // 0 = Trading Account, 1 = Profit & Loss A/c
+fun FinalAccountsScreen(snapshot: WorkspaceSnapshot) {
+    var sectionTab by remember { mutableStateOf(0) } // 0 = Trading A/c, 1 = Profit & Loss, 2 = Balance Sheet
     val gp = snapshot.grossProfitMinor
     val tradingDr = if (gp >= 0L) snapshot.tradingExpenseRows + StatementRow("gp-cd", "Gross Profit c/d", "Trading Result", gp) else snapshot.tradingExpenseRows
     val tradingCr = if (gp < 0L) snapshot.tradingIncomeRows + StatementRow("gl-cd", "Gross Loss c/d", "Trading Result", -gp) else snapshot.tradingIncomeRows
@@ -1124,13 +1109,17 @@ fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
                 .padding(14.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text("GROSS PROFIT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
-                Text(formatInr(gp), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(if (gp >= 0L) "GROSS PROFIT" else "GROSS LOSS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(kotlin.math.abs(gp)), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("NET PROFIT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
-                Text(formatInr(snapshot.netProfitMinor), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (snapshot.netProfitMinor >= 0L) "NET PROFIT" else "NET LOSS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(kotlin.math.abs(snapshot.netProfitMinor)), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.OnPrimary)
+            }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                Text("ASSETS TOTAL", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.78f))
+                Text(formatInr(snapshot.assetTotalMinor), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Gold)
             }
         }
 
@@ -1142,7 +1131,7 @@ fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
                 .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
                 .padding(4.dp)
         ) {
-            listOf("Trading Account", "Profit & Loss A/c").forEachIndexed { idx, label ->
+            listOf("Trading A/c", "Profit & Loss", "Balance Sheet").forEachIndexed { idx, label ->
                 val active = sectionTab == idx
                 Box(
                     modifier = Modifier
@@ -1153,16 +1142,35 @@ fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted)
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) TallyColors.OnPrimary else TallyColors.Muted)
                 }
             }
         }
 
-        val drRows = if (sectionTab == 0) tradingDr else plDr
-        val crRows = if (sectionTab == 0) tradingCr else plCr
+        val leftHeader = when (sectionTab) {
+            0 -> "DEBIT (EXPENSES / PURCHASES)"
+            1 -> "DEBIT (INDIRECT EXPENSES)"
+            else -> "ASSETS (${formatInr(snapshot.assetTotalMinor)})"
+        }
+        val rightHeader = when (sectionTab) {
+            0 -> "CREDIT (INCOME / SALES)"
+            1 -> "CREDIT (INDIRECT INCOME)"
+            else -> "LIABILITIES & CAPITAL (${formatInr(snapshot.liabilityTotalMinor)})"
+        }
+        val leftRows = when (sectionTab) {
+            0 -> tradingDr
+            1 -> plDr
+            else -> snapshot.assetRows
+        }
+        val rightRows = when (sectionTab) {
+            0 -> tradingCr
+            1 -> plCr
+            else -> snapshot.liabilityRows
+        }
+
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("DEBIT (EXPENSES / PURCHASES)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Red) }
-            items(drRows) { row ->
+            item { Text(leftHeader, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (sectionTab == 2) TallyColors.Navy else TallyColors.Red) }
+            items(leftRows) { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TallyColors.SurfaceAlt).border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp)).padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1176,9 +1184,9 @@ fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
             }
             item {
                 Spacer(Modifier.height(4.dp))
-                Text("CREDIT (INCOME / SALES)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Green)
+                Text(rightHeader, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TallyColors.Green)
             }
-            items(crRows) { row ->
+            items(rightRows) { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TallyColors.SurfaceAlt).border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp)).padding(14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1188,6 +1196,18 @@ fun TradingAndPLDetailScreen(snapshot: WorkspaceSnapshot, initialTab: Int = 0) {
                         Text(row.groupName, fontSize = 11.sp, color = TallyColors.Muted)
                     }
                     Text(formatInr(row.amountMinor), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                }
+            }
+            if (sectionTab == 2) {
+                item {
+                    val diff = snapshot.assetTotalMinor - snapshot.liabilityTotalMinor
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TallyColors.IceSoft).border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp)).padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Balance Difference", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = TallyColors.Ink)
+                        Text(formatInr(diff), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.Navy)
+                    }
                 }
             }
         }
