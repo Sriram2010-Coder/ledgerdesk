@@ -76,7 +76,7 @@ button { cursor: pointer; }
   place-items: center;
   border-radius: 3px;
   background: var(--gold);
-  color: var(--accent-ink);
+  color: #152847;
   font-weight: 800;
   font-size: 13px;
 }
@@ -159,7 +159,7 @@ button { cursor: pointer; }
 .settings-icon-btn:hover {
   background: var(--gold);
   border-color: var(--gold-border);
-  color: var(--accent-ink);
+  color: #152847;
 }
 .settings-list {
   display: grid;
@@ -276,8 +276,9 @@ button { cursor: pointer; }
 .shortcut-button:hover {
   background: var(--gold);
   border-color: var(--gold-border);
-  color: var(--accent-ink);
+  color: #152847;
 }
+.shortcut-button:hover kbd { color: #152847; }
 .shortcut-button kbd {
   min-width: 26px;
   color: var(--accent-link);
@@ -470,9 +471,17 @@ button { cursor: pointer; }
 .tally-menu-item.selected,
 .tally-menu-item:focus-visible {
   background: var(--gold);
-  color: var(--accent-ink);
+  color: #152847;
   font-weight: 700;
   outline: none;
+}
+.tally-menu-item:hover .hotkey,
+.tally-menu-item.selected .hotkey,
+.tally-menu-item:focus-visible .hotkey,
+.tally-menu-item:hover kbd,
+.tally-menu-item.selected kbd,
+.tally-menu-item:focus-visible kbd {
+  color: #152847;
 }
 
 /* =====================================================================
@@ -613,7 +622,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   font-size: 10px;
   font-weight: 600;
 }
-.row-action:hover { background: var(--gold); border-color: var(--gold-border); }
+.row-action:hover { background: var(--gold); border-color: var(--gold-border); color: #152847; }
 .row-action.danger { color: var(--red); }
 
 .report-tabs {
@@ -722,6 +731,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 2px solid var(--navy);
   border-radius: 3px;
   box-shadow: 0 16px 48px rgba(15, 29, 52, 0.28);
+  background: var(--surface);
   color: var(--ink);
 }
 .modal-wide { width: min(780px, calc(100vw - 32px)); }
@@ -826,6 +836,8 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .go-to-result strong { color: var(--ink); font-size: 12px; }
 .go-to-result small { color: var(--muted); font-size: 10px; }
 .go-to-result:hover, .go-to-result:focus-visible, .go-to-result.selected { background: var(--gold); outline: none; }
+.go-to-result:hover strong, .go-to-result:focus-visible strong, .go-to-result.selected strong,
+.go-to-result:hover small, .go-to-result:focus-visible small, .go-to-result.selected small { color: #152847; }
 .go-to-hint { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-size: 10px; }
 .go-to-hint kbd { color: var(--accent-ink); font-weight: 700; }
 .go-to-empty { padding: 16px; text-align: center; color: var(--muted); font-size: 11px; }

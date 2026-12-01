@@ -85,23 +85,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scheme = if (TallyColors.isDark) {
                 darkColorScheme(
-                    primary = TallyColors.Navy,
+                    primary = TallyColors.AccentLink,
+                    onPrimary = Color(0xFF152847),
                     secondary = TallyColors.Gold,
+                    onSecondary = Color(0xFF152847),
                     background = TallyColors.White,
                     surface = TallyColors.SurfaceAlt,
-                    onPrimary = TallyColors.OnPrimary,
+                    surfaceVariant = TallyColors.IceSoft,
+                    surfaceContainer = TallyColors.White,
+                    surfaceContainerHigh = TallyColors.SurfaceAlt,
                     onBackground = TallyColors.Ink,
-                    onSurface = TallyColors.Ink
+                    onSurface = TallyColors.Ink,
+                    onSurfaceVariant = TallyColors.Muted,
+                    outline = TallyColors.Line
                 )
             } else {
                 lightColorScheme(
                     primary = TallyColors.Navy,
+                    onPrimary = TallyColors.OnPrimary,
                     secondary = TallyColors.Gold,
+                    onSecondary = Color(0xFF152847),
                     background = TallyColors.White,
                     surface = TallyColors.SurfaceAlt,
-                    onPrimary = TallyColors.OnPrimary,
+                    surfaceVariant = TallyColors.IceSoft,
+                    surfaceContainer = TallyColors.White,
+                    surfaceContainerHigh = TallyColors.SurfaceAlt,
                     onBackground = TallyColors.Ink,
-                    onSurface = TallyColors.Ink
+                    onSurface = TallyColors.Ink,
+                    onSurfaceVariant = TallyColors.Muted,
+                    outline = TallyColors.Line
                 )
             }
             MaterialTheme(colorScheme = scheme) {
