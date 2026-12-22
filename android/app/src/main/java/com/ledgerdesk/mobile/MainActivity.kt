@@ -422,6 +422,15 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                     )
                     SubPage.SYNC -> SyncAndStorageScreen(
                         host = syncHost,
+                        exportDbBytes = { db.exportDatabaseBytes() },
+                        companyName = snapshot.activeCompany?.name ?: "",
+                        onRestoreDbBytes = { bytes ->
+                            db.replaceDatabaseBytes(bytes)
+                            reload()
+                            subPage = SubPage.NONE
+                            activeTab = AppTab.HOME
+                        },
+                        onToast = { toast(it) },
                         onHostChange = {
                             syncHost = it
                             prefs.edit().putString("sync_host", it).apply()
@@ -1557,6 +1566,10 @@ fun CurrenciesDetailScreen(snapshot: WorkspaceSnapshot, statusLabel: String) {
 @Composable
 fun SyncAndStorageScreen(
     host: String,
+    exportDbBytes: () -> ByteArray,
+    companyName: String,
+    onRestoreDbBytes: (ByteArray) -> Unit,
+    onToast: (String) -> Unit,
     onHostChange: (String) -> Unit,
     onPullFromDesktop: () -> Unit,
     onImportSqlite: () -> Unit,
@@ -1586,6 +1599,13 @@ fun SyncAndStorageScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        CloudSyncCard(
+            exportDbBytes = exportDbBytes,
+            companyName = companyName,
+            onRestoreDbBytes = onRestoreDbBytes,
+            onToast = onToast
+        )
+
         // Desktop Sync Card
         Column(
             modifier = Modifier

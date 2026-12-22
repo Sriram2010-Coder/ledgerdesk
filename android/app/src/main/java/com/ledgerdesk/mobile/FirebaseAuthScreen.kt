@@ -1,6 +1,7 @@
 package com.ledgerdesk.mobile
 
 import android.app.Activity
+import android.util.Base64
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +26,13 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
 import com.ledgerdesk.mobile.ui.TallyColors
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.time.Instant
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 @Composable
 fun FirebaseAuthGateScreen(onSignedIn: () -> Unit) {
@@ -257,6 +264,140 @@ fun FirebaseAuthGateScreen(onSignedIn: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = Color.Black)
             ) {
                 Text("  Continue with Apple", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun CloudSyncCard(
+    exportDbBytes: () -> ByteArray,
+    companyName: String,
+    onRestoreDbBytes: (ByteArray) -> Unit,
+    onToast: (String) -> Unit
+) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    var busy by remember { mutableStateOf(false) }
+    var statusLine by remember { mutableStateOf("Checking cloud backup...") }
+
+    fun docRef() = auth.currentUser?.uid?.let { uid ->
+        db.collection("users").document(uid).collection("cloudSync").document("latest")
+    }
+
+    fun refreshStatus() {
+        val ref = docRef() ?: run {
+            statusLine = "Sign in to enable Firebase Cloud Sync."
+            return
+        }
+        busy = true
+        ref.get()
+            .addOnSuccessListener { snap ->
+                busy = false
+                if (!snap.exists() || snap.getString("dbBase64").isNullOrEmpty()) {
+                    statusLine = "No cloud backup saved for this account yet."
+                } else {
+                    val updatedAt = snap.getString("updatedAt") ?: ""
+                    val device = snap.getString("device") ?: "Device"
+                    val comp = snap.getString("companyName") ?: ""
+                    val kb = ((snap.getLong("sizeBytes") ?: 0L) / 1024L).toInt()
+                    statusLine = "Last backup: $updatedAt · $device" +
+                        (if (comp.isNotEmpty()) " ($comp)" else "") + " · ${kb} KB"
+                }
+            }
+            .addOnFailureListener { err ->
+                busy = false
+                statusLine = err.localizedMessage ?: "Failed to check cloud status."
+            }
+    }
+
+    LaunchedEffect(auth.currentUser?.uid) {
+        refreshStatus()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(TallyColors.SurfaceAlt)
+            .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("☁️ Firebase Cloud Sync (Data Anywhere)", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = TallyColors.Ink)
+        Text(
+            "Signed in as ${auth.currentUser?.email ?: auth.currentUser?.displayName ?: "User"}",
+            fontSize = 12.sp,
+            color = TallyColors.AccentLink,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(statusLine, fontSize = 12.sp, color = TallyColors.Muted)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    val ref = docRef() ?: return@Button
+                    busy = true
+                    runCatching {
+                        val raw = exportDbBytes()
+                        val bos = ByteArrayOutputStream()
+                        GZIPOutputStream(bos).use { it.write(raw) }
+                        val b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP)
+                        val payload = hashMapOf(
+                            "dbBase64" to b64,
+                            "updatedAt" to Instant.now().toString(),
+                            "device" to "LedgerDesk Android",
+                            "companyName" to companyName,
+                            "sizeBytes" to raw.size.toLong()
+                        )
+                        ref.set(payload)
+                            .addOnSuccessListener {
+                                busy = false
+                                onToast("Uploaded workspace to Firebase Cloud!")
+                                refreshStatus()
+                            }
+                            .addOnFailureListener { err ->
+                                busy = false
+                                onToast(err.localizedMessage ?: "Cloud upload failed.")
+                            }
+                    }.onFailure { err ->
+                        busy = false
+                        onToast(err.localizedMessage ?: "Cloud upload failed.")
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = TallyColors.Navy)
+            ) {
+                Text(if (busy) "Syncing..." else "Upload Cloud", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TallyColors.OnPrimary)
+            }
+            OutlinedButton(
+                onClick = {
+                    val ref = docRef() ?: return@OutlinedButton
+                    busy = true
+                    ref.get()
+                        .addOnSuccessListener { snap ->
+                            runCatching {
+                                val b64 = snap.getString("dbBase64") ?: error("No cloud backup found.")
+                                val compressed = Base64.decode(b64, Base64.DEFAULT)
+                                val raw = GZIPInputStream(ByteArrayInputStream(compressed)).use { it.readBytes() }
+                                onRestoreDbBytes(raw)
+                                busy = false
+                                onToast("Restored workspace from Firebase Cloud!")
+                            }.onFailure { err ->
+                                busy = false
+                                onToast(err.localizedMessage ?: "Cloud restore failed.")
+                            }
+                        }
+                        .addOnFailureListener { err ->
+                            busy = false
+                            onToast(err.localizedMessage ?: "Cloud restore failed.")
+                        }
+                },
+                enabled = !busy,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Restore Cloud", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TallyColors.Navy)
             }
         }
     }

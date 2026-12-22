@@ -338,8 +338,16 @@ class LedgerDatabase {
       ? new SQL.Database(fs.readFileSync(filePath))
       : new SQL.Database();
     const store = new LedgerDatabase(database, filePath);
+    store.SQL = SQL;
     store.migrate();
     return store;
+  }
+
+  replaceDatabaseBytes(bytes) {
+    this.database.close();
+    this.database = new this.SQL.Database(new Uint8Array(bytes));
+    this.migrate();
+    return this.getWorkspaceState();
   }
 
   migrate() {

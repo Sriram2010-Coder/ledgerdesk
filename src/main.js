@@ -191,6 +191,17 @@ function registerHandlers() {
   handle('auth:reset-password', (input) => firebaseAuth.sendPasswordReset(input?.email));
   handle('auth:sign-in-apple', () => firebaseAuth.signInWithApple(mainWindow));
   handle('auth:sign-out', () => firebaseAuth.signOut());
+  handle('cloud:status', () => firebaseAuth.cloudGetMetadata());
+  handle('cloud:upload', () => {
+    const state = database.getWorkspaceState();
+    const bytes = Buffer.from(database.database.export());
+    return firebaseAuth.cloudUploadDatabase(bytes, state.activeCompany?.name || '');
+  });
+  handle('cloud:download', async () => {
+    const backup = await firebaseAuth.cloudDownloadDatabase();
+    const workspace = database.replaceDatabaseBytes(backup.bytes);
+    return { workspace, meta: { exists: true, updatedAt: backup.updatedAt, device: backup.device, companyName: backup.companyName, sizeBytes: backup.bytes.length } };
+  });
 }
 
 function createWindow() {

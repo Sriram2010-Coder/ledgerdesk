@@ -1,6 +1,8 @@
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const FIREBASE_CONFIG = {
   projectId: 'ledgerdesk-2026',
@@ -222,6 +224,98 @@ function signOut() {
   return { ok: true };
 }
 
+function firestoreDocUrl(uid) {
+  return `https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/users/${encodeURIComponent(uid)}/cloudSync/latest`;
+}
+
+async function requireValidSession() {
+  const session = await getSession();
+  if (!session || !session.idToken || !session.uid) {
+    throw new Error('Sign in with Email or Apple first to use Cloud Sync.');
+  }
+  return session;
+}
+
+async function cloudGetMetadata() {
+  const session = await requireValidSession();
+  const res = await fetch(firestoreDocUrl(session.uid), {
+    headers: { Authorization: `Bearer ${session.idToken}` }
+  });
+  if (res.status === 404) return { exists: false };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Could not check Cloud Sync status.');
+  }
+  const fields = data.fields || {};
+  return {
+    exists: Boolean(fields.dbBase64?.stringValue),
+    updatedAt: fields.updatedAt?.stringValue || '',
+    device: fields.device?.stringValue || 'Unknown device',
+    companyName: fields.companyName?.stringValue || '',
+    sizeBytes: Number(fields.sizeBytes?.integerValue || 0)
+  };
+}
+
+async function cloudUploadDatabase(bytes, companyName = '') {
+  const session = await requireValidSession();
+  const rawBuffer = Buffer.from(bytes);
+  const compressed = zlib.gzipSync(rawBuffer);
+  const b64 = compressed.toString('base64');
+  if (b64.length > 900000) {
+    throw new Error('Database is too large for a single Firestore cloud snapshot (>900 KB compressed).');
+  }
+  const updatedAt = new Date().toISOString();
+  const device = `LedgerDesk Desktop (${os.platform()})`;
+  const res = await fetch(firestoreDocUrl(session.uid), {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${session.idToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      fields: {
+        dbBase64: { stringValue: b64 },
+        updatedAt: { stringValue: updatedAt },
+        device: { stringValue: device },
+        companyName: { stringValue: String(companyName || '') },
+        sizeBytes: { integerValue: String(rawBuffer.length) }
+      }
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Cloud upload failed.');
+  }
+  return { exists: true, updatedAt, device, companyName: String(companyName || ''), sizeBytes: rawBuffer.length };
+}
+
+async function cloudDownloadDatabase() {
+  const session = await requireValidSession();
+  const res = await fetch(firestoreDocUrl(session.uid), {
+    headers: { Authorization: `Bearer ${session.idToken}` }
+  });
+  if (res.status === 404) {
+    throw new Error('No cloud backup found for this account yet.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Cloud download failed.');
+  }
+  const fields = data.fields || {};
+  const b64 = fields.dbBase64?.stringValue;
+  if (!b64) {
+    throw new Error('Cloud backup document is empty.');
+  }
+  const compressed = Buffer.from(b64, 'base64');
+  const bytes = zlib.gunzipSync(compressed);
+  return {
+    bytes,
+    updatedAt: fields.updatedAt?.stringValue || '',
+    device: fields.device?.stringValue || 'Cloud',
+    companyName: fields.companyName?.stringValue || ''
+  };
+}
+
 module.exports = {
   FIREBASE_CONFIG,
   getSession,
@@ -229,5 +323,8 @@ module.exports = {
   signUpWithEmail,
   sendPasswordReset,
   signInWithApple,
-  signOut
+  signOut,
+  cloudGetMetadata,
+  cloudUploadDatabase,
+  cloudDownloadDatabase
 };

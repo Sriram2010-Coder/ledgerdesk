@@ -1,4 +1,4 @@
-const state = { workspace: null, authSession: null, authMode: 'signin', authBusy: false, authMessage: null, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, groupSummaryData: null, monthlySummaryData: null, monthlyLedgerId: '', syncInfo: null, calcHistory: [], taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
+const state = { workspace: null, authSession: null, authMode: 'signin', authBusy: false, authMessage: null, cloudMeta: null, cloudBusy: false, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, groupSummaryData: null, monthlySummaryData: null, monthlyLedgerId: '', syncInfo: null, calcHistory: [], taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
@@ -231,7 +231,13 @@ function navigateGoTo(command) {
     state.view = 'books'; state.booksTab = 'bankRecon'; state.booksData = null;
     state.bankReconLedgerId = state.bankReconLedgerId || state.workspace.ledgers.find((ledger) => ledger.group_name === 'Bank Accounts')?.id || '';
   }
-  if (command === 'sync-center') state.view = 'syncCenter';
+  if (command === 'sync-center') {
+    state.view = 'syncCenter';
+    window.ledgerDesk.getCloudStatus?.().then((meta) => {
+      state.cloudMeta = meta;
+      if (state.view === 'syncCenter') render();
+    }).catch(() => {});
+  }
   if (command === 'final-accounts') { state.view = 'finalAccounts'; state.faTab = (state.faTab && state.faTab !== 'all') ? state.faTab : 'trading'; render(); return; }
   if (command === 'open-themes') return openThemeDialog();
   const reportCommands = {
@@ -1081,7 +1087,23 @@ function syncCenterPage() {
   const devicesRows = devices.length
     ? devices.map((d) => '<tr><td><strong>' + escapeHtml(d.name) + '</strong></td><td>' + escapeHtml(d.ip) + '</td><td><span class="type-pill">' + escapeHtml(d.via) + '</span></td><td>' + escapeHtml(new Date(d.lastSeen).toLocaleTimeString()) + '</td></tr>').join('')
     : '<tr><td colspan="4" class="empty-row">No mobile devices connected yet. Open Sync on Android to connect.</td></tr>';
-  return heading('MOBILE INTERLINK (Z: SYNC)', 'Mobile Sync & Step-by-Step Guide', 'Connect LedgerDesk Mobile (Android) with this Desktop workspace over USB Tethering, Wi-Fi, or .sqlite backup.') +
+  const cloud = state.cloudMeta;
+  const cloudStatusHtml = cloud === null
+    ? 'Checking cloud backup…'
+    : cloud.exists
+      ? 'Last cloud backup: <strong>' + escapeHtml(new Date(cloud.updatedAt).toLocaleString()) + '</strong> · ' + escapeHtml(cloud.device || 'Device') + (cloud.companyName ? ' (' + escapeHtml(cloud.companyName) + ')' : '') + ' · ' + Math.round((cloud.sizeBytes || 0) / 1024) + ' KB'
+      : 'No cloud backup saved for this account yet.';
+  return heading('MOBILE & CLOUD INTERLINK (Z: SYNC)', 'Cloud & Mobile Sync', 'Access your LedgerDesk accounting data anywhere via Firebase Cloud Sync, or link with Android over Wi-Fi / USB.') +
+    '<section class="panel" style="margin-bottom:14px"><div class="panel-heading"><div><h2>☁️ Firebase Cloud Sync (Data Anywhere)</h2><p>Signed in as ' + escapeHtml(state.authSession?.email || state.authSession?.displayName || 'User') + '</p></div></div>' +
+      '<div style="padding:14px">' +
+        '<p class="module-note" style="margin-top:0">' + cloudStatusHtml + '</p>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">' +
+          '<button type="button" class="button button-primary" data-action="cloud-upload" ' + (state.cloudBusy ? 'disabled' : '') + '>' + (state.cloudBusy ? 'Syncing…' : '☁️ Upload Workspace to Cloud') + '</button>' +
+          '<button type="button" class="button button-quiet" data-action="cloud-download" ' + (state.cloudBusy ? 'disabled' : '') + '>⬇️ Restore from Cloud</button>' +
+          '<button type="button" class="button button-quiet" data-action="cloud-refresh" ' + (state.cloudBusy ? 'disabled' : '') + '>Refresh Status</button>' +
+        '</div>' +
+      '</div>' +
+    '</section>' +
     '<div class="sync-grid">' +
       '<div style="display:grid;gap:12px;align-content:start">' +
         '<section class="panel"><div class="panel-heading"><div><h2>Desktop Sync Server (' + escapeHtml(info?.hostname || 'This PC') + ')</h2><p>' + (info?.listening ? 'Active and listening on port ' + info.port : 'Checking server status…') + '</p></div></div>' +
@@ -2690,8 +2712,39 @@ function bindEvents() {
       window.ledgerDesk.signOut().then(() => {
         state.authSession = null;
         state.authMessage = null;
+        state.cloudMeta = null;
         render();
       });
+      return;
+    }
+    if (action === 'cloud-refresh') {
+      state.cloudBusy = true;
+      render();
+      window.ledgerDesk.getCloudStatus()
+        .then((meta) => { state.cloudMeta = meta; state.cloudBusy = false; render(); })
+        .catch((err) => { state.cloudBusy = false; render(); notify(err.message); });
+      return;
+    }
+    if (action === 'cloud-upload') {
+      state.cloudBusy = true;
+      render();
+      window.ledgerDesk.uploadToCloud()
+        .then((meta) => { state.cloudMeta = meta; state.cloudBusy = false; render(); notify('Workspace uploaded to Firebase Cloud!'); })
+        .catch((err) => { state.cloudBusy = false; render(); notify(err.message); });
+      return;
+    }
+    if (action === 'cloud-download') {
+      state.cloudBusy = true;
+      render();
+      window.ledgerDesk.downloadFromCloud()
+        .then((res) => {
+          state.workspace = res.workspace;
+          state.cloudMeta = res.meta;
+          state.cloudBusy = false;
+          render();
+          notify('Workspace restored from Firebase Cloud!');
+        })
+        .catch((err) => { state.cloudBusy = false; render(); notify(err.message); });
       return;
     }
     if (action === 'select-theme') {

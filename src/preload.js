@@ -80,5 +80,8 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   signUpEmail: (input) => invoke('auth:sign-up-email', input),
   resetPassword: (input) => invoke('auth:reset-password', input),
   signInApple: () => invoke('auth:sign-in-apple'),
-  signOut: () => invoke('auth:sign-out')
+  signOut: () => invoke('auth:sign-out'),
+  getCloudStatus: () => invoke('cloud:status'),
+  uploadToCloud: () => invoke('cloud:upload'),
+  downloadFromCloud: () => invoke('cloud:download')
 });
