@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "35250592020",
+    "project_id": "ledgerdesk-2026",
+    "storage_bucket": "ledgerdesk-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:35250592020:android:94befe5105e402899bca01",
+        "android_client_info": {
+          "package_name": "com.ledgerdesk.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4FfEhnj2qAvH-WlKXYAHbJ277Zj9vxN4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

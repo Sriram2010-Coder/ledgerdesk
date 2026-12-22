@@ -74,5 +74,11 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   processRecurringVouchers: (input) => invoke('recurring:process', input),
   searchVouchers: (input) => invoke('vouchers:search', input),
   getGroupSummary: () => invoke('reports:group-summary'),
-  getMonthlySummary: (input) => invoke('reports:monthly-summary', input)
+  getMonthlySummary: (input) => invoke('reports:monthly-summary', input),
+  getAuthSession: () => invoke('auth:get-session'),
+  signInEmail: (input) => invoke('auth:sign-in-email', input),
+  signUpEmail: (input) => invoke('auth:sign-up-email', input),
+  resetPassword: (input) => invoke('auth:reset-password', input),
+  signInApple: () => invoke('auth:sign-in-apple'),
+  signOut: () => invoke('auth:sign-out')
 });

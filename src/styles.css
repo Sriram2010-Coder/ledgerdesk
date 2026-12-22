@@ -1734,3 +1734,157 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   body.printing-tax-invoice #tax-invoice-print { display: block !important; }
   body.printing-tax-invoice #tax-invoice-print * { visibility: visible; }
 }
+
+/* Firebase Auth Gate (Email & Apple only) */
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at top, #1d365d 0%, #0d192b 100%);
+}
+.auth-gate[hidden] { display: none; }
+.auth-card {
+  width: min(430px, 100%);
+  padding: 28px 26px;
+  border-radius: 16px;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #152847);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.auth-brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--navy, #1d365d);
+  color: var(--gold, #f3c14b);
+  font-weight: 900;
+  font-size: 20px;
+}
+.auth-brand h1 { margin: 0; font-size: 20px; color: var(--ink, #152847); }
+.auth-brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted, #5c6f8a); }
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--surface-soft, #eef3f9);
+}
+.auth-tab-btn {
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, #5c6f8a);
+  font-size: 13px;
+  font-weight: 700;
+}
+.auth-tab-btn.active {
+  background: var(--navy, #1d365d);
+  color: #ffffff;
+}
+.auth-form { display: grid; gap: 12px; }
+.auth-form label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink, #152847); }
+.auth-form input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #cbd5e1);
+  font-size: 14px;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #152847);
+}
+.auth-submit-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--navy, #1d365d);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.auth-reset-btn {
+  justify-self: end;
+  border: 0;
+  background: transparent;
+  color: var(--accent-link, #1d4ed8);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  color: var(--muted, #5c6f8a);
+  font-size: 12px;
+}
+.auth-divider::before, .auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line, #cbd5e1);
+}
+.auth-apple-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.auth-apple-btn:hover { background: #1a1a1a; }
+.auth-message {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.auth-message.info {
+  background: #eff6ff;
+  color: #1e40af;
+  border-color: #bfdbfe;
+}
+.auth-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+  font-size: 11px;
+  color: #dce7f5;
+}
+.auth-signout-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}

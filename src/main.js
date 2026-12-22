@@ -7,6 +7,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const { LedgerDatabase } = require('./database');
 const { getCurrencyMeta, fetchLiveExchangeRates } = require('./world-currencies');
 const { parseCsv } = require('./csv');
+const firebaseAuth = require('./firebase-auth');
 
 let database;
 let mainWindow;
@@ -184,6 +185,12 @@ function registerHandlers() {
   handle('vouchers:search', (input) => database.searchVouchers(activeCompanyId(), input));
   handle('reports:group-summary', () => database.getGroupSummary(activeCompanyId()));
   handle('reports:monthly-summary', (input) => database.getMonthlySummary(activeCompanyId(), input));
+  handle('auth:get-session', () => firebaseAuth.getSession());
+  handle('auth:sign-in-email', (input) => firebaseAuth.signInWithEmail(input?.email, input?.password));
+  handle('auth:sign-up-email', (input) => firebaseAuth.signUpWithEmail(input?.email, input?.password, input?.displayName));
+  handle('auth:reset-password', (input) => firebaseAuth.sendPasswordReset(input?.email));
+  handle('auth:sign-in-apple', () => firebaseAuth.signInWithApple(mainWindow));
+  handle('auth:sign-out', () => firebaseAuth.signOut());
 }
 
 function createWindow() {

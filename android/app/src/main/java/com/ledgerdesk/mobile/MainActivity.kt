@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
 import com.ledgerdesk.mobile.data.*
 import com.ledgerdesk.mobile.ui.LEDGER_THEMES
 import com.ledgerdesk.mobile.ui.TallyColors
@@ -147,6 +148,16 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
     var showCreateCompany by remember { mutableStateOf(false) }
     var showCreateLedger by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var currentUser by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser) }
+
+    DisposableEffect(Unit) {
+        val auth = FirebaseAuth.getInstance()
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
     var showThemePicker by remember { mutableStateOf(false) }
     var showCustomTheme by remember { mutableStateOf(false) }
     var syncHost by remember { mutableStateOf(prefs.getString("sync_host", "192.168.0.5:4789") ?: "192.168.0.5:4789") }
@@ -214,6 +225,13 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                 toast("Exported .sqlite backup!")
             }.onFailure { toast(it.message ?: "Export failed") }
         }
+    }
+
+    if (currentUser == null) {
+        FirebaseAuthGateScreen {
+            currentUser = FirebaseAuth.getInstance().currentUser
+        }
+        return
     }
 
     Scaffold(
@@ -528,6 +546,12 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
             onOpenThemes = {
                 showSettings = false
                 subPage = SubPage.THEMES
+            },
+            userEmail = currentUser?.email ?: currentUser?.displayName ?: "Signed In",
+            onSignOut = {
+                showSettings = false
+                FirebaseAuth.getInstance().signOut()
+                currentUser = null
             },
             onDismiss = { showSettings = false }
         )
@@ -1720,7 +1744,7 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
 }
 
 @Composable
-fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, onDismiss: () -> Unit) {
+fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, userEmail: String, onSignOut: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -1759,6 +1783,23 @@ fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, onDismiss: 
                         Text("15 palettes + Custom Color Palette", fontSize = 11.sp, color = TallyColors.Muted)
                     }
                     Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFEF2F2))
+                        .border(1.dp, Color(0xFFFECACA), RoundedCornerShape(12.dp))
+                        .clickable { onSignOut() }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF991B1B))
+                        Text(userEmail, fontSize = 11.sp, color = Color(0xFF7F1D1D))
+                    }
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF991B1B))
                 }
             }
         },

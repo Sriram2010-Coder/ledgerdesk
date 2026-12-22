@@ -1,4 +1,4 @@
-const state = { workspace: null, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, groupSummaryData: null, monthlySummaryData: null, monthlyLedgerId: '', syncInfo: null, calcHistory: [], taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
+const state = { workspace: null, authSession: null, authMode: 'signin', authBusy: false, authMessage: null, view: 'overview', report: 'trialBalance', outstandingType: 'Receivable', masterTab: 'gst', booksTab: 'dayBook', booksFrom: '', booksTo: '', booksLedgerId: '', cashBankLedgerId: '', bankReconLedgerId: '', bankImportPreview: null, booksData: null, cashFlowFrom: '', cashFlowTo: '', cashFlowData: null, gstSummary: null, costCentreData: null, budgetData: null, compTrialData: null, compPlData: null, compFromA: '', compToA: '', compFromB: '', compToB: '', searchResults: null, groupSummaryData: null, monthlySummaryData: null, monthlyLedgerId: '', syncInfo: null, calcHistory: [], taxInvoiceVoucher: null, voucherDraft: null, invoiceDraft: null, currentDate: '', toastTimer: null };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
@@ -1721,6 +1721,12 @@ async function refreshCashFlow(from, to) {
 }
 
 function render() {
+  if (!state.authSession) {
+    renderAuthGate();
+    return;
+  }
+  const gate = $('#auth-gate');
+  if (gate) gate.hidden = true;
   const workspace = state.workspace;
   const picker = $('#company-picker');
   const headingElement = $('#company-heading');
@@ -1776,7 +1782,12 @@ function render() {
   const labelText = pathNames[state.view] || 'Gateway of LedgerDesk';
   $('#status-path').textContent = labelText;
   if ($('#screen-title')) $('#screen-title').textContent = labelText;
-  if ($('#screen-company-label')) $('#screen-company-label').textContent = workspace.activeCompany ? workspace.activeCompany.name : 'No Company Selected';
+  if ($('#screen-company-label')) {
+    const compName = workspace.activeCompany ? workspace.activeCompany.name : 'No Company Selected';
+    const userLabel = state.authSession?.email || state.authSession?.displayName || '';
+    $('#screen-company-label').innerHTML = escapeHtml(compName) +
+      (userLabel ? '<span class="auth-user-pill"><span>' + escapeHtml(userLabel) + '</span><button type="button" class="auth-signout-btn" data-action="auth-sign-out">Sign Out</button></span>' : '');
+  }
   const newVoucherTop = $('#new-voucher-top');
   if (newVoucherTop) newVoucherTop.disabled = !workspace.activeCompany;
 }
@@ -2625,6 +2636,62 @@ function bindEvents() {
     if (action === 'set-fa-tab') {
       state.faTab = actionButton.dataset.tab || 'all';
       render();
+      return;
+    }
+    if (action === 'auth-mode') {
+      state.authMode = actionButton.dataset.mode === 'signup' ? 'signup' : 'signin';
+      state.authMessage = null;
+      renderAuthGate();
+      return;
+    }
+    if (action === 'auth-apple') {
+      if (state.authBusy) return;
+      state.authBusy = true;
+      state.authMessage = null;
+      renderAuthGate();
+      window.ledgerDesk.signInApple()
+        .then((session) => {
+          state.authSession = session;
+          state.authBusy = false;
+          state.authMessage = null;
+          render();
+          notify('Signed in with Apple.');
+        })
+        .catch((err) => {
+          state.authBusy = false;
+          state.authMessage = { type: 'error', text: err.message };
+          renderAuthGate();
+        });
+      return;
+    }
+    if (action === 'auth-reset-password') {
+      const email = $('#auth-email-input')?.value?.trim();
+      if (!email) {
+        state.authMessage = { type: 'error', text: 'Enter your email address first, then click Forgot password.' };
+        renderAuthGate();
+        return;
+      }
+      state.authBusy = true;
+      renderAuthGate();
+      window.ledgerDesk.resetPassword({ email })
+        .then(() => {
+          state.authBusy = false;
+          state.authMessage = { type: 'info', text: 'Password reset link sent to ' + email + '.' };
+          renderAuthGate();
+        })
+        .catch((err) => {
+          state.authBusy = false;
+          state.authMessage = { type: 'error', text: err.message };
+          renderAuthGate();
+        });
+      return;
+    }
+    if (action === 'auth-sign-out') {
+      window.ledgerDesk.signOut().then(() => {
+        state.authSession = null;
+        state.authMessage = null;
+        render();
+      });
       return;
     }
     if (action === 'select-theme') {
@@ -3613,6 +3680,71 @@ async function saveBillSettlement(event) {
   } catch (error) { notify(error.message); }
 }
 
+function renderAuthGate() {
+  let gate = $('#auth-gate');
+  if (!gate) {
+    gate = document.createElement('div');
+    gate.id = 'auth-gate';
+    gate.className = 'auth-gate';
+    document.body.appendChild(gate);
+  }
+  gate.hidden = false;
+  const isSignUp = state.authMode === 'signup';
+  const msgHtml = state.authMessage
+    ? '<div class="auth-message' + (state.authMessage.type === 'info' ? ' info' : '') + '">' + escapeHtml(state.authMessage.text) + '</div>'
+    : '';
+  gate.innerHTML =
+    '<div class="auth-card">' +
+      '<div class="auth-brand">' +
+        '<span class="auth-brand-mark">L</span>' +
+        '<div><h1>LedgerDesk</h1><p>Sign in with Email or Apple to continue</p></div>' +
+      '</div>' +
+      '<div class="auth-tabs">' +
+        '<button type="button" class="auth-tab-btn' + (!isSignUp ? ' active' : '') + '" data-action="auth-mode" data-mode="signin">Email Sign In</button>' +
+        '<button type="button" class="auth-tab-btn' + (isSignUp ? ' active' : '') + '" data-action="auth-mode" data-mode="signup">Create Account</button>' +
+      '</div>' +
+      msgHtml +
+      '<form id="auth-email-form" class="auth-form">' +
+        (isSignUp ? '<label>Full Name<input id="auth-name-input" name="displayName" type="text" placeholder="Your name"></label>' : '') +
+        '<label>Email Address<input id="auth-email-input" name="email" type="email" required placeholder="you@example.com"></label>' +
+        '<label>Password<input id="auth-password-input" name="password" type="password" required minlength="6" placeholder="••••••••"></label>' +
+        (!isSignUp ? '<button type="button" class="auth-reset-btn" data-action="auth-reset-password">Forgot password?</button>' : '') +
+        '<button type="submit" class="auth-submit-btn" ' + (state.authBusy ? 'disabled' : '') + '>' + (state.authBusy ? 'Please wait…' : (isSignUp ? 'Create Account with Email' : 'Sign In with Email')) + '</button>' +
+      '</form>' +
+      '<div class="auth-divider"><span>or</span></div>' +
+      '<button type="button" class="auth-apple-btn" data-action="auth-apple" ' + (state.authBusy ? 'disabled' : '') + '>' +
+        '<span></span><span>Continue with Apple</span>' +
+      '</button>' +
+    '</div>';
+
+  const form = $('#auth-email-form', gate);
+  if (form) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (state.authBusy) return;
+      const email = form.elements.email.value.trim();
+      const password = form.elements.password.value;
+      const displayName = form.elements.displayName?.value?.trim() || '';
+      state.authBusy = true;
+      state.authMessage = null;
+      renderAuthGate();
+      try {
+        state.authSession = isSignUp
+          ? await window.ledgerDesk.signUpEmail({ email, password, displayName })
+          : await window.ledgerDesk.signInEmail({ email, password });
+        state.authBusy = false;
+        state.authMessage = null;
+        render();
+        notify('Signed in as ' + (state.authSession.email || state.authSession.displayName));
+      } catch (err) {
+        state.authBusy = false;
+        state.authMessage = { type: 'error', text: err.message };
+        renderAuthGate();
+      }
+    });
+  }
+}
+
 async function start() {
   const splash = $('#app-splash');
   if (splash) {
@@ -3636,6 +3768,7 @@ async function start() {
     }
   });
   try {
+    state.authSession = await window.ledgerDesk.getAuthSession?.();
     state.workspace = await window.ledgerDesk.loadWorkspace();
     const syncInfo = await window.ledgerDesk.getSyncInfo?.();
     state.syncInfo = syncInfo || null;
