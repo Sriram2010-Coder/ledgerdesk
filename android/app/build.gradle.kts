@@ -24,6 +24,16 @@ android {
             keyPassword = "android"
             storeType = "PKCS12"
         }
+        create("release") {
+            val keystoreFile = System.getenv("ANDROID_KEYSTORE_PATH")?.let { file(it) } ?: file("release.keystore")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
@@ -32,6 +42,10 @@ android {
         }
         release {
             isMinifyEnabled = false
+            val releaseConfig = signingConfigs.getByName("release")
+            if (releaseConfig.storeFile?.exists() == true) {
+                signingConfig = releaseConfig
+            }
         }
     }
     compileOptions {

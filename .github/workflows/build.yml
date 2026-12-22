@@ -55,16 +55,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - name: Cache Android Debug Keystore
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
-      - name: Build Android Debug APK
+      - name: Decode Android Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+      - name: Build Android Signed Release APK
         working-directory: android
-        run: gradle assembleDebug
+        env:
+          ANDROID_KEYSTORE_PATH: release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease
       - name: Prepare Release APK Name
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk LedgerDesk-android-1.3.0.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk LedgerDesk-android-1.3.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ledgerdesk-android
@@ -77,6 +81,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+      - name: Generate Release Checksums
+        run: |
+          cd dist
+          find . -type f \( -name '*.zip' -o -name '*.apk' \) -exec sha256sum {} + > SHA256SUMS.txt
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -87,3 +95,4 @@ jobs:
           files: |
             dist/**/*.zip
             dist/**/*.apk
+            dist/SHA256SUMS.txt

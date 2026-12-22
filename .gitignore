@@ -5,3 +5,5 @@ out/
 *.db
 *.tmp
 2026-*/
+*.jks
+*release*.keystore
