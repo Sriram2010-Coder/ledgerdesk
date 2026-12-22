@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -201,6 +201,32 @@ function registerHandlers() {
     const backup = await firebaseAuth.cloudDownloadDatabase();
     const workspace = database.replaceDatabaseBytes(backup.bytes);
     return { workspace, meta: { exists: true, updatedAt: backup.updatedAt, device: backup.device, companyName: backup.companyName, sizeBytes: backup.bytes.length } };
+  });
+  handle('app:check-update', async () => {
+    const currentVersion = app.getVersion();
+    const res = await fetch('https://api.github.com/repos/Sriram2010-Coder/ledgerdesk/releases/latest', {
+      headers: { 'User-Agent': 'LedgerDesk-Desktop' }
+    });
+    if (!res.ok) throw new Error('Could not check for updates.');
+    const release = await res.json();
+    const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const platformAsset = process.platform === 'darwin'
+      ? assets.find((a) => a.name.includes(`darwin-${process.arch}`)) || assets.find((a) => a.name.includes('darwin'))
+      : assets.find((a) => a.name.includes('win32'));
+    return {
+      currentVersion,
+      latestVersion: latestVersion || currentVersion,
+      hasUpdate: Boolean(latestVersion && latestVersion !== currentVersion),
+      releaseUrl: release.html_url || 'https://github.com/Sriram2010-Coder/ledgerdesk/releases/latest',
+      downloadUrl: platformAsset?.browser_download_url || release.html_url || ''
+    };
+  });
+  handle('app:open-update', async (url) => {
+    if (url && /^https:\/\//i.test(url)) {
+      await shell.openExternal(url);
+    }
+    return { ok: true };
   });
 }
 

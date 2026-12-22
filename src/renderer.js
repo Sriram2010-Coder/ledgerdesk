@@ -1115,6 +1115,7 @@ function syncCenterPage() {
             '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
               '<button type="button" class="button button-primary" data-action="backup">Save .sqlite Backup (Y)</button>' +
               '<button type="button" class="button button-quiet" data-action="refresh-sync-info">Refresh Devices</button>' +
+              '<button type="button" class="button button-quiet" data-action="check-updates">Check for Updates</button>' +
             '</div>' +
           '</div>' +
         '</section>' +
@@ -2745,6 +2746,19 @@ function bindEvents() {
           notify('Workspace restored from Firebase Cloud!');
         })
         .catch((err) => { state.cloudBusy = false; render(); notify(err.message); });
+      return;
+    }
+    if (action === 'check-updates') {
+      window.ledgerDesk.checkForUpdates?.()
+        .then((info) => {
+          if (info?.hasUpdate) {
+            notify('Update v' + info.latestVersion + ' available! Opening download...');
+            window.ledgerDesk.openUpdateUrl?.(info.downloadUrl || info.releaseUrl);
+          } else {
+            notify('LedgerDesk is up to date (v' + (info?.currentVersion || '1.3.0') + ').');
+          }
+        })
+        .catch((err) => notify(err.message));
       return;
     }
     if (action === 'select-theme') {

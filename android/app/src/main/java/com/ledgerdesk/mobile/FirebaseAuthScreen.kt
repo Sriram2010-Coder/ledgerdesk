@@ -1,6 +1,8 @@
 package com.ledgerdesk.mobile
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.util.Base64
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +30,13 @@ import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.ledgerdesk.mobile.ui.TallyColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.Instant
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -401,4 +408,44 @@ fun CloudSyncCard(
             }
         }
     }
+}
+
+data class AppUpdateInfo(
+    val currentVersion: String,
+    val latestVersion: String,
+    val hasUpdate: Boolean,
+    val downloadUrl: String
+)
+
+suspend fun checkGitHubAppUpdate(currentVersion: String): AppUpdateInfo = withContext(Dispatchers.IO) {
+    val conn = (URL("https://api.github.com/repos/Sriram2010-Coder/ledgerdesk/releases/latest").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 8000
+        readTimeout = 8000
+        setRequestProperty("User-Agent", "LedgerDesk-Android")
+    }
+    val code = conn.responseCode
+    if (code !in 200..299) error("Update check failed (HTTP $code)")
+    val body = conn.inputStream.bufferedReader().use { it.readText() }
+    val json = JSONObject(body)
+    val latest = json.optString("tag_name", "").removePrefix("v").removePrefix("V")
+    val htmlUrl = json.optString("html_url", "https://github.com/Sriram2010-Coder/ledgerdesk/releases/latest")
+    var apkUrl = htmlUrl
+    val assets = json.optJSONArray("assets")
+    if (assets != null) {
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            val name = a.optString("name", "")
+            if (name.endsWith(".apk", ignoreCase = true)) {
+                apkUrl = a.optString("browser_download_url", htmlUrl)
+                break
+            }
+        }
+    }
+    AppUpdateInfo(
+        currentVersion = currentVersion,
+        latestVersion = latest.ifEmpty { currentVersion },
+        hasUpdate = latest.isNotEmpty() && latest != currentVersion,
+        downloadUrl = apkUrl
+    )
 }

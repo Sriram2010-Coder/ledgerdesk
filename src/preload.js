@@ -83,5 +83,7 @@ contextBridge.exposeInMainWorld('ledgerDesk', {
   signOut: () => invoke('auth:sign-out'),
   getCloudStatus: () => invoke('cloud:status'),
   uploadToCloud: () => invoke('cloud:upload'),
-  downloadFromCloud: () => invoke('cloud:download')
+  downloadFromCloud: () => invoke('cloud:download'),
+  checkForUpdates: () => invoke('app:check-update'),
+  openUpdateUrl: (url) => invoke('app:open-update', url)
 });

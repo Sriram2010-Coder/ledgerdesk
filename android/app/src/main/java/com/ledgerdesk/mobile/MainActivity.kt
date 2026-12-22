@@ -557,6 +557,19 @@ fun LedgerDeskRootApp(db: LedgerDatabaseHelper) {
                 subPage = SubPage.THEMES
             },
             userEmail = currentUser?.email ?: currentUser?.displayName ?: "Signed In",
+            onCheckUpdates = {
+                scope.launch {
+                    runCatching {
+                        val info = checkGitHubAppUpdate("1.3.0")
+                        if (info.hasUpdate) {
+                            toast("Update v${info.latestVersion} available! Opening download...")
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.downloadUrl)))
+                        } else {
+                            toast("LedgerDesk is up to date (v${info.currentVersion}).")
+                        }
+                    }.onFailure { toast(it.message ?: "Update check failed") }
+                }
+            },
             onSignOut = {
                 showSettings = false
                 FirebaseAuth.getInstance().signOut()
@@ -1764,7 +1777,7 @@ fun CreateLedgerDialog(onDismiss: () -> Unit, onCreate: (String, String, Long, B
 }
 
 @Composable
-fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, userEmail: String, onSignOut: () -> Unit, onDismiss: () -> Unit) {
+fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, userEmail: String, onCheckUpdates: () -> Unit, onSignOut: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -1801,6 +1814,23 @@ fun SettingsDialog(onOpenSync: () -> Unit, onOpenThemes: () -> Unit, userEmail: 
                     Column(Modifier.weight(1f)) {
                         Text("Themes", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
                         Text("15 palettes + Custom Color Palette", fontSize = 11.sp, color = TallyColors.Muted)
+                    }
+                    Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(TallyColors.SurfaceAlt)
+                        .border(1.dp, TallyColors.Line, RoundedCornerShape(12.dp))
+                        .clickable { onCheckUpdates() }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Check for Updates", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
+                        Text("Download latest APK from GitHub Releases", fontSize = 11.sp, color = TallyColors.Muted)
                     }
                     Text("→", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.AccentLink)
                 }
