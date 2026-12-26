@@ -1,4 +1,8 @@
+const { parseCsvRust } = require('./rust-bridge');
+
 function parseCsv(text) {
+  const rustRows = parseCsvRust(text);
+  if (rustRows !== null) return rustRows;
   const source = String(text || '').replace(/^\uFEFF/, '');
   const rows = [];
   let row = [];

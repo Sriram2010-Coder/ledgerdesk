@@ -7,3 +7,5 @@ out/
 2026-*/
 *.jks
 *release*.keystore
+rust/*/target/
+bin/

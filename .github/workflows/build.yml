@@ -19,6 +19,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Build and Test Rust Core (macOS)
+        run: |
+          npm run test:rust
+          npm run build:rust
+          mkdir -p bin
+          cp rust/ledgerdesk-core/target/release/ledgerdesk-core bin/ledgerdesk-core
       - name: Package macOS Apple Silicon (M-Series arm64)
         run: npm run make:mac:arm64
       - name: Package macOS Intel (x64)
@@ -37,6 +43,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Build and Test Rust Core (Windows)
+        shell: pwsh
+        run: |
+          npm run test:rust
+          npm run build:rust
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          Copy-Item rust/ledgerdesk-core/target/release/ledgerdesk-core.exe bin/ledgerdesk-core.exe
       - name: Package Windows (x64)
         run: npm run make:win
       - uses: actions/upload-artifact@v4
