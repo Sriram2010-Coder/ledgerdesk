@@ -1066,24 +1066,24 @@ fun BooksHubScreen(snapshot: WorkspaceSnapshot, onCreateLedger: () -> Unit) {
             val filtered = snapshot.ledgers.filter {
                 search.isBlank() || it.name.contains(search, ignoreCase = true) || it.groupName.contains(search, ignoreCase = true)
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(filtered) { ledger ->
                     val net = balanceById[ledger.id]?.netMinor ?: 0L
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(TallyColors.SurfaceAlt)
-                            .border(1.dp, TallyColors.Line, RoundedCornerShape(14.dp))
-                            .padding(14.dp),
+                            .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                            .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(ledger.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TallyColors.Ink)
-                            Text(ledger.groupName, fontSize = 11.sp, color = TallyColors.Muted)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(ledger.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Ink)
+                            Text(ledger.groupName, fontSize = 12.sp, color = TallyColors.Muted)
                         }
-                        Text(formatNetBalance(net), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TallyColors.AccentInk)
+                        Text(formatNetBalance(net), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = TallyColors.AccentInk)
                     }
                 }
             }
@@ -1103,29 +1103,29 @@ fun ReportsHubScreen(snapshot: WorkspaceSnapshot, onOpenSubPage: (SubPage) -> Un
     )
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(reports) { (meta, page) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(TallyColors.SurfaceAlt)
-                    .border(1.dp, TallyColors.Line, RoundedCornerShape(16.dp))
+                    .border(1.dp, TallyColors.Line, RoundedCornerShape(18.dp))
                     .clickable { onOpenSubPage(page) }
-                    .padding(14.dp),
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(TallyColors.IceSoft),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(meta.first, fontSize = 20.sp)
+                    Text(meta.first, fontSize = 21.sp)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(meta.second, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TallyColors.Ink)
